@@ -620,13 +620,14 @@ export function drawPrey(ctx, prey, time) {
 function drawKoi(ctx, prey, time) {
   const s = prey.scale;
   const spine = prey.spine;
-  if (spine.length < 6) return;
+  if (spine.length < 8) return;
 
   const pal = prey.palette;
-  const widths = [11.5, 14.5, 15.2, 13.8, 11.6, 9.2, 7.0, 5.2, 3.8, 2.5, 1.5];
+  // Plump, graceful top-down Nishikigoi silhouette taper (11 nodes)
+  const widths = [8.6, 13.4, 15.2, 14.4, 12.6, 10.2, 7.8, 5.6, 3.8, 2.5, 1.5];
 
-  // Subtle ambient underwater glow around koi
-  const glowR = 54 * s;
+  // Soft underwater halo around koi
+  const glowR = 52 * s;
   const glowGrad = ctx.createRadialGradient(prey.x, prey.y, 4 * s, prey.x, prey.y, glowR);
   glowGrad.addColorStop(0, pal.glow);
   glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -635,7 +636,7 @@ function drawKoi(ctx, prey, time) {
   ctx.arc(prey.x, prey.y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Compute left/right edge points along the articulated spine
+  // Compute left (+normal) and right (-normal) body contours along spine
   const leftPts = [];
   const rightPts = [];
   for (let i = 0; i < spine.length; i++) {
@@ -654,123 +655,196 @@ function drawKoi(ctx, prey, time) {
 
   // Deep underwater drop shadow
   ctx.save();
-  ctx.translate(6 * s, 10 * s);
+  ctx.translate(6 * s, 11 * s);
   ctx.fillStyle = 'rgba(0, 5, 12, 0.36)';
-  traceKoiBodyPath(ctx, spine, leftPts, rightPts, s);
+  traceKoiBodyPath(ctx, spine, leftPts, rightPts, widths[0] * s, s);
   ctx.fill();
   ctx.restore();
 
-  // Translucent flowing pectoral & pelvic fins
-  drawKoiFinPair(ctx, spine[2], spine[3], 22 * s, 11 * s, pal.fin, Math.sin(prey.phase * 2.1) * 0.25);
-  drawKoiFinPair(ctx, spine[5], spine[6], 13 * s, 6.5 * s, pal.fin, Math.sin(prey.phase * 2.1 - 1.2) * 0.22);
+  // Delicate koi barbels (whiskers) curving subtly off the rounded snout
+  const head = spine[0];
+  const neck = spine[1];
+  const headAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
+  ctx.save();
+  ctx.translate(head.x, head.y);
+  ctx.rotate(headAngle);
+  ctx.strokeStyle = 'rgba(255, 245, 224, 0.55)';
+  ctx.lineWidth = 1.15 * s;
+  ctx.lineCap = 'round';
+  [-1, 1].forEach((side) => {
+    const barbelSway = Math.sin(prey.phase * 2.2) * 1.4 * s;
+    ctx.beginPath();
+    ctx.moveTo(8.5 * s, side * 4.2 * s);
+    ctx.quadraticCurveTo(11.5 * s, side * 9.5 * s + barbelSway, 7.5 * s, side * 12.2 * s + barbelSway);
+    ctx.stroke();
+  });
+  ctx.restore();
 
-  // Flowing translucent double-lobed tail fin
+  // Graceful sweeping translucent pectoral & pelvic fins (in clean body-local coordinates)
+  drawKoiFinPair(ctx, spine[2], spine[3], 25 * s, 14 * s, 10.5 * s, pal.fin, Math.sin(prey.phase * 2.1) * 3.5 * s);
+  drawKoiFinPair(ctx, spine[5], spine[6], 15 * s, 8.5 * s, 7.5 * s, pal.fin, Math.sin(prey.phase * 2.1 - 1.3) * 2.2 * s);
+
+  // Flowing gossamer bifurcated caudal tail fin with delicate radiating rays
   const tailBase = spine[spine.length - 1];
   const tailPrev = spine[spine.length - 2];
   const tailAngle = Math.atan2(tailBase.y - tailPrev.y, tailBase.x - tailPrev.x);
-  const tailWave = Math.sin(prey.phase * 2.1 - 4.4) * 0.36;
+  const tailWave = Math.sin(prey.phase * 2.1 - 4.4) * 0.34;
 
   ctx.save();
   ctx.translate(tailBase.x, tailBase.y);
   ctx.rotate(tailAngle + tailWave);
-  ctx.fillStyle = pal.fin;
+
+  const tailGrad = ctx.createLinearGradient(0, 0, 29 * s, 0);
+  tailGrad.addColorStop(0, pal.fin);
+  tailGrad.addColorStop(0.65, pal.fin);
+  tailGrad.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+  ctx.fillStyle = tailGrad;
+
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(14 * s, -16 * s, 26 * s, -11 * s);
-  ctx.quadraticCurveTo(15 * s, 0, 26 * s, 11 * s);
-  ctx.quadraticCurveTo(14 * s, 16 * s, 0, 0);
+  ctx.moveTo(-2 * s, 0);
+  ctx.bezierCurveTo(8 * s, -6 * s, 18 * s, -17 * s, 29 * s, -12.5 * s);
+  ctx.quadraticCurveTo(21 * s, -3 * s, 17 * s, 0);
+  ctx.quadraticCurveTo(21 * s, 3 * s, 29 * s, 12.5 * s);
+  ctx.bezierCurveTo(18 * s, 17 * s, 8 * s, 6 * s, -2 * s, 0);
   ctx.closePath();
   ctx.fill();
+
+  // Ultra-fine translucent fin rays
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 0.75 * s;
+  [-10, -5.5, 5.5, 10].forEach((ry) => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(12 * s, ry * 0.45 * s, 24 * s, ry * s);
+    ctx.stroke();
+  });
   ctx.restore();
 
-  // Main body gradient
-  const head = spine[0];
+  // Main sculpted koi body
   const tail = spine[spine.length - 1];
   const bodyGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
   bodyGrad.addColorStop(0, pal.bodyLight);
-  bodyGrad.addColorStop(0.55, pal.bodyMid);
+  bodyGrad.addColorStop(0.5, pal.bodyMid);
   bodyGrad.addColorStop(1, pal.bodyLight);
 
   ctx.save();
-  traceKoiBodyPath(ctx, spine, leftPts, rightPts, s);
+  traceKoiBodyPath(ctx, spine, leftPts, rightPts, widths[0] * s, s);
   ctx.fillStyle = bodyGrad;
   ctx.fill();
 
-  // Clip koi pattern markings neatly inside body silhouette
+  // Clip authentic multi-lobed Kohaku/Sanke koi markings cleanly inside body
   ctx.clip();
-  const spotNodes = [1, 3, 6];
-  spotNodes.forEach((nodeIdx, si) => {
-    const pt = spine[nodeIdx];
-    const side = si % 2 === 0 ? 1 : -1;
-    const rad = (9.5 - si * 1.4) * s;
-    ctx.fillStyle = pal.spots[si % pal.spots.length];
+  const markings = [
+    { node: 1, side: 0.25, rx: 11.5, ry: 8.8, rot: 0.2, col: pal.spots[0] },
+    { node: 2, side: -0.5, rx: 9.2, ry: 7.4, rot: -0.35, col: pal.spots[1] },
+    { node: 4, side: 0.45, rx: 10.8, ry: 7.8, rot: 0.4, col: pal.spots[0] },
+    { node: 6, side: -0.3, rx: 7.5, ry: 5.5, rot: -0.2, col: pal.spots[2] },
+  ];
+  markings.forEach((m) => {
+    const pt = spine[m.node];
+    const nextPt = spine[Math.min(m.node + 1, spine.length - 1)];
+    const segAng = Math.atan2(pt.y - nextPt.y, pt.x - nextPt.x);
+    const nx = -Math.sin(segAng);
+    const ny = Math.cos(segAng);
+    ctx.fillStyle = m.col;
     ctx.beginPath();
     ctx.ellipse(
-      pt.x + side * 3.5 * s * prey.spotSeed,
-      pt.y - side * 2 * s,
-      rad * 1.15,
-      rad * 0.78,
-      prey.angle + si * 0.5,
+      pt.x + nx * m.side * 7 * s * prey.spotSeed,
+      pt.y + ny * m.side * 7 * s * prey.spotSeed,
+      m.rx * s,
+      m.ry * s,
+      segAng + m.rot,
       0,
       Math.PI * 2
     );
     ctx.fill();
   });
 
-  // Subtle glossy dorsal highlight along spine
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.lineWidth = 2.6 * s;
+  // Subtle wet glossy dorsal highlight curving smoothly along spine
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = 2.8 * s;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(spine[0].x, spine[0].y);
-  for (let i = 1; i < 6; i++) {
+  for (let i = 1; i < 7; i++) {
     ctx.lineTo(spine[i].x, spine[i].y);
+  }
+  ctx.stroke();
+
+  // Translucent dorsal fin ribbon curving gently along back
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 2.0 * s;
+  ctx.beginPath();
+  ctx.moveTo(spine[2].x, spine[2].y);
+  for (let i = 3; i <= 7; i++) {
+    const prev = spine[i - 1];
+    const curr = spine[i];
+    const dx = prev.x - curr.x;
+    const dy = prev.y - curr.y;
+    const dl = Math.hypot(dx, dy) || 1;
+    const finWave = Math.sin(prey.phase * 2.1 - i * 0.6) * 2.4 * s;
+    ctx.lineTo(curr.x + (-dy / dl) * finWave, curr.y + (dx / dl) * finWave);
   }
   ctx.stroke();
   ctx.restore();
 
-  // Subtle glossy eyes nestled cleanly behind snout
-  const headAngle = Math.atan2(spine[0].y - spine[1].y, spine[0].x - spine[1].x);
+  // Properly inset, lifelike dark koi eyes tucked cleanly inside the head contour
   ctx.save();
   ctx.translate(head.x, head.y);
   ctx.rotate(headAngle);
-  ctx.fillStyle = '#07131e';
-  ctx.beginPath();
-  ctx.arc(2.5 * s, -6.4 * s, 1.8 * s, 0, Math.PI * 2);
-  ctx.arc(2.5 * s, 6.4 * s, 1.8 * s, 0, Math.PI * 2);
-  ctx.fill();
+  [-1, 1].forEach((side) => {
+    // Subtle dark iris socket
+    ctx.fillStyle = '#08131d';
+    ctx.beginPath();
+    ctx.ellipse(2.6 * s, side * 6.9 * s, 2.1 * s, 1.5 * s, side * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    // Tiny wet highlight speck
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.arc(3.3 * s, side * 6.6 * s, 0.6 * s, 0, Math.PI * 2);
+    ctx.fill();
+  });
   ctx.restore();
 
-  // Subtle water shimmer ahead of snout when gliding fast
-  if (prey.speed > 130) {
+  // Subtle water bow-wave ahead of snout when darting
+  if (prey.speed > 145) {
     ctx.save();
     ctx.translate(head.x + Math.cos(headAngle) * 14 * s, head.y + Math.sin(headAngle) * 14 * s);
     ctx.rotate(headAngle);
-    ctx.strokeStyle = 'rgba(170, 235, 255, 0.22)';
-    ctx.lineWidth = 1.4 * s;
+    ctx.strokeStyle = 'rgba(170, 235, 255, 0.2)';
+    ctx.lineWidth = 1.3 * s;
     ctx.beginPath();
-    ctx.arc(0, 0, 12 * s, -0.75, 0.75);
+    ctx.arc(0, 0, 11 * s, -0.7, 0.7);
     ctx.stroke();
     ctx.restore();
   }
   void time;
 }
 
-function traceKoiBodyPath(ctx, spine, leftPts, rightPts, s) {
+function traceKoiBodyPath(ctx, spine, leftPts, rightPts, headHalfW, s) {
   const head = spine[0];
   const neck = spine[1];
-  const hAngle = Math.atan2(head.y - neck.y, head.x - neck.x);
-  const snoutX = head.x + Math.cos(hAngle) * 13 * s;
-  const snoutY = head.y + Math.sin(hAngle) * 13 * s;
+  const dx = head.x - neck.x;
+  const dy = head.y - neck.y;
+  const dl = Math.hypot(dx, dy) || 1;
+  // Exact unit forward vector & +90deg normal matching leftPts (+n) and rightPts (-n)
+  const fx = dx / dl;
+  const fy = dy / dl;
+  const nx = -fy;
+  const ny = fx;
+
+  const snoutX = head.x + fx * (11.0 * s);
+  const snoutY = head.y + fy * (11.0 * s);
+
+  // Smooth C1 rounded koi snout — control points strictly match their respective sides (zero cross-over!)
+  const cpLeftX = head.x + fx * (9.6 * s) + nx * (headHalfW * 0.96);
+  const cpLeftY = head.y + fy * (9.6 * s) + ny * (headHalfW * 0.96);
+  const cpRightX = head.x + fx * (9.6 * s) - nx * (headHalfW * 0.96);
+  const cpRightY = head.y + fy * (9.6 * s) - ny * (headHalfW * 0.96);
 
   ctx.beginPath();
   ctx.moveTo(snoutX, snoutY);
-  ctx.quadraticCurveTo(
-    head.x + Math.cos(hAngle - 0.85) * 12 * s,
-    head.y + Math.sin(hAngle - 0.85) * 12 * s,
-    leftPts[0].x,
-    leftPts[0].y
-  );
+  ctx.quadraticCurveTo(cpLeftX, cpLeftY, leftPts[0].x, leftPts[0].y);
 
   for (let i = 1; i < leftPts.length; i++) {
     const prev = leftPts[i - 1];
@@ -786,116 +860,164 @@ function traceKoiBodyPath(ctx, spine, leftPts, rightPts, s) {
     ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + prev.x) * 0.5, (curr.y + prev.y) * 0.5);
   }
 
-  ctx.quadraticCurveTo(
-    head.x + Math.cos(hAngle + 0.85) * 12 * s,
-    head.y + Math.sin(hAngle + 0.85) * 12 * s,
-    snoutX,
-    snoutY
-  );
+  ctx.quadraticCurveTo(cpRightX, cpRightY, snoutX, snoutY);
   ctx.closePath();
 }
 
-function drawKoiFinPair(ctx, node, nextNode, length, width, color, sway) {
+function drawKoiFinPair(ctx, node, nextNode, reach, sweepBack, anchorOffset, color, sway) {
   const angle = Math.atan2(node.y - nextNode.y, node.x - nextNode.x);
+  ctx.save();
+  ctx.translate(node.x, node.y);
+  ctx.rotate(angle);
+
   [-1, 1].forEach((side) => {
-    ctx.save();
-    ctx.translate(node.x, node.y);
-    ctx.rotate(angle + side * (1.2 + sway * side));
-    ctx.fillStyle = color;
+    const finGrad = ctx.createLinearGradient(0, side * anchorOffset, -sweepBack, side * (anchorOffset + reach));
+    finGrad.addColorStop(0, color);
+    finGrad.addColorStop(0.7, color);
+    finGrad.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+
+    ctx.fillStyle = finGrad;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(length * 0.55, side * width, length, side * width * 0.2);
-    ctx.quadraticCurveTo(length * 0.45, -side * width * 0.3, 0, 0);
+    ctx.moveTo(2 * (reach / 25), side * anchorOffset * 0.85);
+    // Smooth forward-curving leading edge sweeping out and gracefully backward
+    ctx.bezierCurveTo(
+      reach * 0.25,
+      side * (anchorOffset + reach * 0.65),
+      -sweepBack * 0.35 + sway * 0.4,
+      side * (anchorOffset + reach * 1.05),
+      -sweepBack + sway,
+      side * (anchorOffset + reach * 0.78)
+    );
+    // Soft rounded trailing edge curving back into the body
+    ctx.quadraticCurveTo(
+      -sweepBack * 0.85 + sway * 0.5,
+      side * (anchorOffset + reach * 0.22),
+      -sweepBack * 0.75,
+      side * anchorOffset * 0.65
+    );
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
+
+    // Subtle delicate fin rays
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 0.7;
+    for (let r = 0; r < 3; r++) {
+      const f = 0.35 + r * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(-r * 2, side * anchorOffset * 0.8);
+      ctx.lineTo(-sweepBack * f + sway * f, side * (anchorOffset + reach * (0.85 - r * 0.14)));
+      ctx.stroke();
+    }
   });
+
+  ctx.restore();
 }
 
 function drawFirefly(ctx, prey, time) {
   const s = prey.scale;
   const pal = prey.palette;
-  const pulse = 0.84 + 0.16 * Math.sin(time * 5.2 + prey.index * 2.1);
+  // Natural organic bioluminescent breathing flash
+  const pulse = 0.82 + 0.18 * Math.sin(time * 4.8 + prey.index * 2.1);
 
   // Delicate luminous trail motes
   for (let i = 0; i < prey.trail.length; i++) {
     const t = prey.trail[i];
     const life = clamp(1 - t.age / 0.3, 0, 1);
     ctx.fillStyle = pal.inner;
-    ctx.globalAlpha = prey.alpha * life * 0.34;
+    ctx.globalAlpha = prey.alpha * life * 0.32;
     ctx.beginPath();
-    ctx.arc(t.x, t.y, (3.2 - i * 0.16) * s * life, 0, Math.PI * 2);
+    ctx.arc(t.x, t.y, (2.8 - i * 0.15) * s * life, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = prey.alpha;
 
-  // Atmospheric bloom halo
-  const haloR = (44 + (prey.state === 'dart' ? 12 : 0)) * s * pulse;
-  const grad = ctx.createRadialGradient(prey.x, prey.y, 2 * s, prey.x, prey.y, haloR);
+  // Clean atmospheric lantern bloom centered over the glowing abdomen
+  const lanternX = prey.x - Math.cos(prey.angle) * 6 * s;
+  const lanternY = prey.y - Math.sin(prey.angle) * 6 * s;
+  const haloR = (46 + (prey.state === 'dart' ? 12 : 0)) * s * pulse;
+  const grad = ctx.createRadialGradient(lanternX, lanternY, 2 * s, lanternX, lanternY, haloR);
   grad.addColorStop(0, pal.inner);
-  grad.addColorStop(0.28, pal.outer);
+  grad.addColorStop(0.24, pal.outer);
   grad.addColorStop(1, pal.halo);
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(prey.x, prey.y, haloR, 0, Math.PI * 2);
+  ctx.arc(lanternX, lanternY, haloR, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
   ctx.translate(prey.x, prey.y);
   ctx.rotate(prey.angle);
 
-  // Rapid fluttering translucent wings (twitch nervously even when perched!)
-  const flutterRate = prey.state === 'pause' ? 28 : 54;
+  // Translucent fluttering hindwings (high-frequency blur in flight, nervous twitch when perched)
+  const flutterRate = prey.state === 'pause' ? 28 : 56;
   const wingSpread =
     prey.state === 'pause'
-      ? 0.45 + Math.pow(Math.max(0, Math.sin(time * 3.5 + prey.index)), 6) * Math.sin(time * flutterRate) * 0.45
-      : 0.72 + Math.sin(time * flutterRate) * 0.42;
+      ? 0.25 + Math.pow(Math.max(0, Math.sin(time * 3.2 + prey.index)), 8) * Math.sin(time * flutterRate) * 0.55
+      : 0.68 + Math.sin(time * flutterRate) * 0.44;
 
   [-1, 1].forEach((side) => {
     ctx.save();
-    ctx.translate(2 * s, 0);
-    ctx.rotate(side * (0.55 + wingSpread));
-    ctx.fillStyle = 'rgba(225, 244, 255, 0.34)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.lineWidth = 0.9 * s;
+    ctx.translate(2 * s, side * 1.5 * s);
+    ctx.rotate(side * (0.45 + wingSpread));
+    const wingGrad = ctx.createLinearGradient(0, 0, -8 * s, side * 22 * s);
+    wingGrad.addColorStop(0, 'rgba(235, 248, 255, 0.42)');
+    wingGrad.addColorStop(1, 'rgba(210, 235, 255, 0.12)');
+    ctx.fillStyle = wingGrad;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.lineWidth = 0.85 * s;
     ctx.beginPath();
-    ctx.ellipse(-6 * s, side * 12 * s, 6.2 * s, 14.5 * s, side * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(-5 * s, side * 11 * s, 5.2 * s, 13.5 * s, side * 0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   });
 
-  // Glowing tail abdomen
+  // Bioluminescent lantern abdomen (warm glowing core)
   ctx.fillStyle = pal.inner;
   ctx.beginPath();
-  ctx.ellipse(-7 * s, 0, 9.5 * s, 6.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(-7.5 * s, 0, 9.2 * s, 5.6 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Bright core inside abdomen
   ctx.fillStyle = pal.core;
   ctx.beginPath();
-  ctx.ellipse(-7.5 * s, 0, 5.2 * s, 3.5 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(-8.5 * s, 0, 5.5 * s, 3.3 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sleek dark thorax & head
-  ctx.fillStyle = '#1b2234';
+  // Sleek parted outer wing covers (elytra — authentic firefly silhouette!)
+  const elytraSpread = prey.state === 'pause' ? 0.14 : 0.42;
+  [-1, 1].forEach((side) => {
+    ctx.save();
+    ctx.translate(3 * s, side * 1.2 * s);
+    ctx.rotate(side * elytraSpread);
+    ctx.fillStyle = '#20283d';
+    ctx.strokeStyle = 'rgba(255, 235, 180, 0.25)';
+    ctx.lineWidth = 0.7 * s;
+    ctx.beginPath();
+    ctx.ellipse(-6.5 * s, side * 2.2 * s, 8.2 * s, 2.7 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Distinctive warm golden firefly pronotum (head shield) + sleek dark head
+  ctx.fillStyle = '#e5b85c';
   ctx.beginPath();
-  ctx.ellipse(5 * s, 0, 6.4 * s, 4.8 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(6.5 * s, 0, 4.4 * s, 4.6 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#2d374e';
+  ctx.fillStyle = '#1d2436';
   ctx.beginPath();
-  ctx.arc(11 * s, 0, 3.6 * s, 0, Math.PI * 2);
+  ctx.arc(9.8 * s, 0, 2.8 * s, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tiny curved antennae
-  ctx.strokeStyle = 'rgba(230, 240, 255, 0.72)';
-  ctx.lineWidth = 1.25 * s;
+  // Delicate curved antennae
+  ctx.strokeStyle = 'rgba(235, 242, 255, 0.76)';
+  ctx.lineWidth = 1.15 * s;
   ctx.lineCap = 'round';
   [-1, 1].forEach((side) => {
     ctx.beginPath();
-    ctx.moveTo(13.5 * s, side * 1.5 * s);
-    ctx.quadraticCurveTo(19 * s, side * 5.5 * s, 21 * s, side * 9 * s);
+    ctx.moveTo(11.8 * s, side * 1.4 * s);
+    ctx.quadraticCurveTo(17.5 * s, side * 5.2 * s, 19.5 * s, side * 8.4 * s);
     ctx.stroke();
   });
 
@@ -906,30 +1028,36 @@ function drawMouse(ctx, prey, time) {
   const s = prey.scale;
   const tail = prey.spine;
 
-  // Articulated curling tail
-  if (tail.length > 2) {
+  // Smooth continuous quadratic tapered tail (zero kinky straight segments!)
+  if (tail.length > 3) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Tail shadow
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.lineWidth = 4.2 * s;
+    // Soft tail floor shadow
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.lineWidth = 3.8 * s;
     ctx.beginPath();
     ctx.moveTo(tail[0].x + 2 * s, tail[0].y + 4 * s);
-    for (let i = 1; i < tail.length; i++) {
-      ctx.lineTo(tail[i].x + 2 * s, tail[i].y + 4 * s);
+    for (let i = 1; i < tail.length - 1; i++) {
+      const xc = (tail[i].x + tail[i + 1].x) * 0.5 + 2 * s;
+      const yc = (tail[i].y + tail[i + 1].y) * 0.5 + 4 * s;
+      ctx.quadraticCurveTo(tail[i].x + 2 * s, tail[i].y + 4 * s, xc, yc);
     }
     ctx.stroke();
 
-    // Tapered segmented tail (warm rose-gold pearl tint — high contrast on dark mat)
-    for (let i = 1; i < tail.length; i++) {
+    // Smoothly tapered warm rose-pearl tail
+    for (let i = 1; i < tail.length - 1; i++) {
       const t = 1 - i / tail.length;
-      ctx.strokeStyle = i < 4 ? '#f3b7b0' : '#f7c8bd';
-      ctx.lineWidth = Math.max(1.4, 3.8 * t * s);
+      const x0 = i === 1 ? tail[0].x : (tail[i - 1].x + tail[i].x) * 0.5;
+      const y0 = i === 1 ? tail[0].y : (tail[i - 1].y + tail[i].y) * 0.5;
+      const x1 = (tail[i].x + tail[i + 1].x) * 0.5;
+      const y1 = (tail[i].y + tail[i + 1].y) * 0.5;
+      ctx.strokeStyle = i < 4 ? '#efb3ac' : '#f6c7be';
+      ctx.lineWidth = Math.max(1.2, 4.0 * Math.pow(t, 1.15) * s);
       ctx.beginPath();
-      ctx.moveTo(tail[i - 1].x, tail[i - 1].y);
-      ctx.lineTo(tail[i].x, tail[i].y);
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(tail[i].x, tail[i].y, x1, y1);
       ctx.stroke();
     }
     ctx.restore();
@@ -939,95 +1067,112 @@ function drawMouse(ctx, prey, time) {
   ctx.translate(prey.x, prey.y);
   ctx.rotate(prey.angle);
 
-  // Subtle floor shadow under body
+  // Subtle floor shadow under sculpted body
   ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
   ctx.beginPath();
-  ctx.ellipse(2 * s, 5 * s, 23 * s, 14.5 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(-1 * s, 5 * s, 23 * s, 13.5 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tiny scurrying paws when moving
+  // Tiny scurrying paws peeking out while running
   if (prey.speed > 15) {
-    const stride = Math.sin(prey.phase * 4.2) * 4 * s;
-    ctx.fillStyle = '#f3b7b0';
+    const stride = Math.sin(prey.phase * 4.4) * 3.8 * s;
+    ctx.fillStyle = '#f2b2ab';
     ctx.beginPath();
-    ctx.ellipse(9 * s + stride, -11 * s, 3.6 * s, 2.2 * s, 0.2, 0, Math.PI * 2);
-    ctx.ellipse(9 * s - stride, 11 * s, 3.6 * s, 2.2 * s, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(-9 * s - stride, -12 * s, 4.2 * s, 2.5 * s, -0.1, 0, Math.PI * 2);
-    ctx.ellipse(-9 * s + stride, 12 * s, 4.2 * s, 2.5 * s, 0.1, 0, Math.PI * 2);
+    ctx.ellipse(9 * s + stride, -9.5 * s, 3.4 * s, 2.0 * s, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(9 * s - stride, 9.5 * s, 3.4 * s, 2.0 * s, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(-10 * s - stride, -12.5 * s, 4.0 * s, 2.4 * s, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(-10 * s + stride, 12.5 * s, 4.0 * s, 2.4 * s, 0.15, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Sculpted sleek teardrop mouse body (high-contrast pearl silver)
-  const bodyGrad = ctx.createRadialGradient(4 * s, -4 * s, 3 * s, -2 * s, 0, 26 * s);
-  bodyGrad.addColorStop(0, '#ffffff');
-  bodyGrad.addColorStop(0.55, '#dde5f0');
-  bodyGrad.addColorStop(1, '#9fb0c8');
+  // Natural pear-shaped top-down mouse silhouette (sleek tapering snout -> plump haunches)
+  const coats = [
+    ['#ffffff', '#e2e8f2', '#a7b6cc'],
+    ['#fffdf7', '#ebe2d3', '#b8ab98'],
+    ['#f7f9fc', '#cfd9e8', '#8d9eb8'],
+  ];
+  const coat = coats[prey.index % coats.length];
+  const bodyGrad = ctx.createRadialGradient(-2 * s, -3.5 * s, 3 * s, -4 * s, 0, 27 * s);
+  bodyGrad.addColorStop(0, coat[0]);
+  bodyGrad.addColorStop(0.58, coat[1]);
+  bodyGrad.addColorStop(1, coat[2]);
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.moveTo(23 * s, 0);
-  ctx.bezierCurveTo(22 * s, -10 * s, 6 * s, -16 * s, -10 * s, -14.5 * s);
-  ctx.bezierCurveTo(-20 * s, -13.5 * s, -23 * s, -6 * s, -23 * s, 0);
-  ctx.bezierCurveTo(-23 * s, 6 * s, -20 * s, 13.5 * s, -10 * s, 14.5 * s);
-  ctx.bezierCurveTo(6 * s, 16 * s, 22 * s, 10 * s, 23 * s, 0);
+  ctx.moveTo(25 * s, 0);
+  // Sleek pointed snout widening past shoulders to full rounded hindquarters
+  ctx.bezierCurveTo(21 * s, -5.2 * s, 11 * s, -9.5 * s, 3 * s, -11.5 * s);
+  ctx.bezierCurveTo(-5 * s, -15.5 * s, -17 * s, -15.8 * s, -22 * s, -7.2 * s);
+  ctx.bezierCurveTo(-24 * s, -3.5 * s, -24 * s, 3.5 * s, -22 * s, 7.2 * s);
+  ctx.bezierCurveTo(-17 * s, 15.8 * s, -5 * s, 15.5 * s, 3 * s, 11.5 * s);
+  ctx.bezierCurveTo(11 * s, 9.5 * s, 21 * s, 5.2 * s, 25 * s, 0);
   ctx.closePath();
   ctx.fill();
 
-  // Expressive twitching ears
+  // Subtle silky spine fur highlight
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.lineWidth = 3.0 * s;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(6 * s, 0);
+  ctx.lineTo(-13 * s, 0);
+  ctx.stroke();
+
+  // Cupped rounded ears angled naturally slightly back
   const earTwitch =
     prey.state === 'pause'
-      ? Math.pow(Math.max(0, Math.sin(time * 5.0 + prey.index)), 10) * 0.22
-      : Math.sin(prey.phase * 2.4) * 0.06;
+      ? Math.pow(Math.max(0, Math.sin(time * 5.0 + prey.index)), 10) * 0.2
+      : Math.sin(prey.phase * 2.4) * 0.05;
 
   [-1, 1].forEach((side) => {
     ctx.save();
-    ctx.translate(6.5 * s, side * 11 * s);
-    ctx.rotate(side * (0.35 + earTwitch));
-    ctx.fillStyle = '#e5ecf5';
+    ctx.translate(7.5 * s, side * 9.8 * s);
+    ctx.rotate(side * (-0.38 + earTwitch));
+    ctx.fillStyle = coat[1];
     ctx.beginPath();
-    ctx.ellipse(0, 0, 6.4 * s, 7.6 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 5.8 * s, 7.2 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#f2a7a0';
+    ctx.fillStyle = '#f0a69f';
     ctx.beginPath();
-    ctx.ellipse(0.6 * s, 0, 4.1 * s, 5.0 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0.5 * s, 0.2 * side * s, 3.6 * s, 4.6 * s, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
 
-  // Glossy dark bead eyes + tiny white specular glint
+  // Glossy dark bead eyes tucked cleanly along the tapered snout
   [-1, 1].forEach((side) => {
     ctx.fillStyle = '#0d1320';
     ctx.beginPath();
-    ctx.arc(14.5 * s, side * 5.2 * s, 2.4 * s, 0, Math.PI * 2);
+    ctx.ellipse(15.2 * s, side * 4.5 * s, 2.2 * s, 1.8 * s, side * 0.22, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(15.2 * s, side * 4.6 * s, 0.8 * s, 0, Math.PI * 2);
+    ctx.arc(15.9 * s, side * 4.0 * s, 0.72 * s, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Cute rose-amber sniffing nose
-  const sniff = prey.state === 'pause' ? Math.sin(time * 18) * 0.8 * s : 0;
-  ctx.fillStyle = '#f28f8b';
+  // Sniffing rose-pink nose tip
+  const sniff = prey.state === 'pause' ? Math.sin(time * 18) * 0.7 * s : 0;
+  ctx.fillStyle = '#ef8d89';
   ctx.beginPath();
-  ctx.arc(23.5 * s + sniff * 0.4, sniff * 0.5, 2.7 * s, 0, Math.PI * 2);
+  ctx.arc(25.2 * s + sniff * 0.35, sniff * 0.4, 2.4 * s, 0, Math.PI * 2);
   ctx.fill();
 
-  // Fine whiskers
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-  ctx.lineWidth = 1.05 * s;
+  // Fine whiskers sweeping gracefully back
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+  ctx.lineWidth = 0.95 * s;
   ctx.lineCap = 'round';
   [-1, 1].forEach((side) => {
     for (let w = -1; w <= 1; w++) {
       ctx.beginPath();
-      ctx.moveTo(19.5 * s, side * (3.5 + w * 1.1) * s);
+      ctx.moveTo(21.0 * s, side * (2.6 + w * 0.9) * s);
       ctx.quadraticCurveTo(
-        22 * s,
-        side * (11 + w * 2.4) * s,
-        (17.5 + w * 2.5) * s,
-        side * (18.5 + w * 2.5) * s
+        22.5 * s,
+        side * (10.2 + w * 2.2) * s,
+        (17.2 + w * 2.4) * s,
+        side * (17.5 + w * 2.2) * s
       );
       ctx.stroke();
     }
@@ -1039,18 +1184,19 @@ function drawMouse(ctx, prey, time) {
 function drawLaser(ctx, prey, time) {
   const s = prey.scale;
   const pal = prey.palette;
-  const shimmer = 0.92 + 0.08 * Math.sin(time * 24 + prey.index);
+  const shimmer = 0.93 + 0.07 * Math.sin(time * 26 + prey.index);
 
-  // Smooth glowing optical motion ribbon
-  if (prey.trail.length > 1) {
+  // Smooth optical motion ribbon (appears naturally when moving, fades cleanly when paused)
+  if (prey.trail.length > 1 && prey.speed > 20) {
     ctx.save();
     ctx.lineCap = 'round';
+    const motionFade = clamp((prey.speed - 20) / 140, 0, 1);
     for (let i = 1; i < prey.trail.length; i++) {
       const p0 = prey.trail[i - 1];
       const p1 = prey.trail[i];
       const ratio = 1 - i / prey.trail.length;
-      ctx.strokeStyle = `${pal.trail} ${(ratio * 0.46).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.5, 13 * ratio * s);
+      ctx.strokeStyle = `${pal.trail} ${(ratio * 0.42 * motionFade).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.4, 11.5 * ratio * s);
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -1059,33 +1205,33 @@ function drawLaser(ctx, prey, time) {
     ctx.restore();
   }
 
-  // Wide atmospheric neon halo
-  const outerR = 46 * s * shimmer;
-  const halo = ctx.createRadialGradient(prey.x, prey.y, 2 * s, prey.x, prey.y, outerR);
+  // Crisp optical laser spot halo
+  const outerR = 44 * s * shimmer;
+  const halo = ctx.createRadialGradient(prey.x, prey.y, 1.5 * s, prey.x, prey.y, outerR);
   halo.addColorStop(0, pal.mid);
-  halo.addColorStop(0.26, pal.outer);
+  halo.addColorStop(0.24, pal.outer);
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(prey.x, prey.y, outerR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Intense bright laser ring + white-hot core
+  // Bright optical inner bloom + razor-sharp white-hot laser center
   ctx.fillStyle = pal.mid;
   ctx.beginPath();
-  ctx.arc(prey.x, prey.y, 12.5 * s * shimmer, 0, Math.PI * 2);
+  ctx.arc(prey.x, prey.y, 11.5 * s * shimmer, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = pal.core;
   ctx.beginPath();
-  ctx.arc(prey.x, prey.y, 6.8 * s, 0, Math.PI * 2);
+  ctx.arc(prey.x, prey.y, 6.2 * s, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function drawSpider(ctx, prey, time) {
   const s = prey.scale;
 
-  // Faint silk dragline behind the spider
+  // Faint silk dragline behind spider
   if (prey.trail.length > 1) {
     ctx.save();
     ctx.lineCap = 'round';
@@ -1093,8 +1239,8 @@ function drawSpider(ctx, prey, time) {
       const p0 = prey.trail[i - 1];
       const p1 = prey.trail[i];
       const ratio = 1 - i / prey.trail.length;
-      ctx.strokeStyle = `rgba(220, 226, 240, ${(ratio * 0.16).toFixed(3)})`;
-      ctx.lineWidth = 1.0 * s;
+      ctx.strokeStyle = `rgba(220, 226, 240, ${(ratio * 0.14).toFixed(3)})`;
+      ctx.lineWidth = 0.9 * s;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -1108,17 +1254,17 @@ function drawSpider(ctx, prey, time) {
   ctx.rotate(prey.angle);
 
   // Soft floor shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
   ctx.beginPath();
-  ctx.ellipse(-2 * s, 5 * s, 21 * s, 16 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(-2 * s, 5 * s, 20 * s, 15 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 8 articulated two-joint skittering legs
+  // 8 anatomically tapered 3-segment arachnid legs (femur -> tibia -> fine tarsus tip)
   const legDefs = [
-    { ax: 6, ay: 4, baseAng: 0.58, len1: 14, len2: 14, phaseOff: 0 },
-    { ax: 3, ay: 5, baseAng: 1.18, len1: 15, len2: 15, phaseOff: Math.PI },
-    { ax: -1, ay: 5, baseAng: 1.78, len1: 15, len2: 15, phaseOff: 0.4 },
-    { ax: -4, ay: 4, baseAng: 2.38, len1: 16, len2: 16, phaseOff: Math.PI + 0.4 },
+    { ax: 7, ay: 3.5, ang1: 0.48, len1: 14, ang2: 0.24, len2: 12, ang3: 0.14, len3: 7, phaseOff: 0 },
+    { ax: 4, ay: 4.5, ang1: 1.05, len1: 13.5, ang2: 0.78, len2: 11.5, ang3: 0.95, len3: 6.5, phaseOff: Math.PI },
+    { ax: 1, ay: 4.5, ang1: 1.72, len1: 13, ang2: 1.98, len2: 11, ang3: 2.1, len3: 6.5, phaseOff: 0.5 },
+    { ax: -2, ay: 4, ang1: 2.3, len1: 15, ang2: 2.62, len2: 13.5, ang3: 2.78, len3: 7.5, phaseOff: Math.PI + 0.5 },
   ];
 
   const moveAmt = prey.speed > 10 ? 1 : 0;
@@ -1128,77 +1274,96 @@ function drawSpider(ctx, prey, time) {
   [-1, 1].forEach((side) => {
     legDefs.forEach((leg, li) => {
       const stride = moveAmt
-        ? Math.sin(prey.phase * 3.8 + leg.phaseOff + (side > 0 ? 0 : Math.PI)) * 0.34
-        : Math.sin(time * 2.2 + li * 1.4 + side) * 0.04;
+        ? Math.sin(prey.phase * 4.0 + leg.phaseOff + (side > 0 ? 0 : Math.PI)) * 0.28
+        : Math.sin(time * 2.0 + li * 1.4 + side) * 0.035;
 
-      const ang1 = side * (leg.baseAng + stride);
-      const kneeX = leg.ax * s + Math.cos(ang1) * leg.len1 * s;
-      const kneeY = side * leg.ay * s + Math.sin(ang1) * leg.len1 * s;
+      const x0 = leg.ax * s;
+      const y0 = side * leg.ay * s;
 
-      const ang2 = ang1 + side * (li < 2 ? -0.35 : 0.38) + stride * 0.45;
-      const tipX = kneeX + Math.cos(ang2) * leg.len2 * s;
-      const tipY = kneeY + Math.sin(ang2) * leg.len2 * s;
+      const a1 = side * (leg.ang1 + stride);
+      const x1 = x0 + Math.cos(a1) * leg.len1 * s;
+      const y1 = y0 + Math.sin(a1) * leg.len1 * s;
 
-      // Leg outer stroke (high-contrast silver-ivory rim so legs pop on dark OLED)
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2.5 * s;
-      ctx.beginPath();
-      ctx.moveTo(leg.ax * s, side * leg.ay * s);
-      ctx.lineTo(kneeX, kneeY);
-      ctx.lineTo(tipX, tipY);
-      ctx.stroke();
+      const a2 = side * (leg.ang2 + stride * 1.15);
+      const x2 = x1 + Math.cos(a2) * leg.len2 * s;
+      const y2 = y1 + Math.sin(a2) * leg.len2 * s;
 
-      ctx.strokeStyle = '#1e2230';
-      ctx.lineWidth = 1.2 * s;
-      ctx.stroke();
+      const a3 = side * (leg.ang3 + stride * 1.25);
+      const x3 = x2 + Math.cos(a3) * leg.len3 * s;
+      const y3 = y2 + Math.sin(a3) * leg.len3 * s;
+
+      // Tapered leg segments (femur fuller, tarsus fine)
+      const segs = [
+        [x0, y0, x1, y1, 2.4 * s],
+        [x1, y1, x2, y2, 1.75 * s],
+        [x2, y2, x3, y3, 1.1 * s],
+      ];
+      segs.forEach(([sx0, sy0, sx1, sy1, lw]) => {
+        ctx.strokeStyle = '#cfd8e6';
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(sx0, sy0);
+        ctx.lineTo(sx1, sy1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#202432';
+        ctx.lineWidth = lw * 0.45;
+        ctx.stroke();
+      });
     });
   });
 
-  // Abdomen (sleek satin charcoal with high-contrast warm gold/ivory chevron markings)
-  const abdGrad = ctx.createRadialGradient(-9 * s, -3 * s, 2 * s, -10 * s, 0, 14 * s);
-  abdGrad.addColorStop(0, '#3a3f54');
-  abdGrad.addColorStop(1, '#161822');
+  // Sculpted orb-weaver abdomen with refined gold-ivory chevron pattern
+  const abdGrad = ctx.createRadialGradient(-9 * s, -3.5 * s, 2 * s, -10.5 * s, 0, 14 * s);
+  abdGrad.addColorStop(0, '#444a62');
+  abdGrad.addColorStop(0.6, '#232736');
+  abdGrad.addColorStop(1, '#14161f');
   ctx.fillStyle = abdGrad;
-  ctx.strokeStyle = 'rgba(244, 211, 94, 0.42)';
-  ctx.lineWidth = 1.2 * s;
   ctx.beginPath();
-  ctx.ellipse(-10.5 * s, 0, 12.2 * s, 9.6 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(-10.5 * s, 0, 12.0 * s, 9.4 * s, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
 
-  // Warm gold marking on back (cat-visible contrast!)
+  // Crisp symmetric gold orb-weaver pattern (high contrast for cat eyes)
   ctx.fillStyle = '#f4d35e';
   ctx.beginPath();
-  ctx.ellipse(-9.5 * s, 0, 5.2 * s, 3.3 * s, 0, 0, Math.PI * 2);
+  ctx.moveTo(-4.5 * s, 0);
+  ctx.quadraticCurveTo(-9.5 * s, -4.6 * s, -14.5 * s, -2.0 * s);
+  ctx.quadraticCurveTo(-11.5 * s, 0, -14.5 * s, 2.0 * s);
+  ctx.quadraticCurveTo(-9.5 * s, 4.6 * s, -4.5 * s, 0);
+  ctx.closePath();
   ctx.fill();
+
   ctx.fillStyle = '#fff5cc';
   ctx.beginPath();
-  ctx.arc(-15.5 * s, 0, 2.0 * s, 0, Math.PI * 2);
+  ctx.arc(-16.5 * s, 0, 1.8 * s, 0, Math.PI * 2);
   ctx.fill();
 
-  // Cephalothorax (front body)
-  ctx.fillStyle = '#252938';
+  // Glossy sculpted cephalothorax
+  const cephGrad = ctx.createRadialGradient(6 * s, -2 * s, 1 * s, 5 * s, 0, 8 * s);
+  cephGrad.addColorStop(0, '#4c536d');
+  cephGrad.addColorStop(1, '#1e2230');
+  ctx.fillStyle = cephGrad;
   ctx.beginPath();
-  ctx.ellipse(5.5 * s, 0, 7.2 * s, 6.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(5.2 * s, 0, 7.0 * s, 5.8 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tiny front pedipalps
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.8 * s;
+  // Curved pedipalps
+  ctx.strokeStyle = '#cfd8e6';
+  ctx.lineWidth = 1.65 * s;
   [-1, 1].forEach((side) => {
     ctx.beginPath();
-    ctx.moveTo(11 * s, side * 2.5 * s);
-    ctx.quadraticCurveTo(15.5 * s, side * 4.5 * s, 17 * s, side * 2.0 * s);
+    ctx.moveTo(10.5 * s, side * 2.4 * s);
+    ctx.quadraticCurveTo(15.2 * s, side * 4.4 * s, 16.4 * s, side * 1.8 * s);
     ctx.stroke();
   });
 
-  // Tiny glossy bright eyes
-  ctx.fillStyle = '#f8fafc';
+  // Glossy jumping-spider eye cluster
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(11.2 * s, -2.2 * s, 1.45 * s, 0, Math.PI * 2);
-  ctx.arc(11.2 * s, 2.2 * s, 1.45 * s, 0, Math.PI * 2);
-  ctx.arc(9.8 * s, -4.4 * s, 1.0 * s, 0, Math.PI * 2);
-  ctx.arc(9.8 * s, 4.4 * s, 1.0 * s, 0, Math.PI * 2);
+  ctx.arc(11.0 * s, -2.0 * s, 1.45 * s, 0, Math.PI * 2);
+  ctx.arc(11.0 * s, 2.0 * s, 1.45 * s, 0, Math.PI * 2);
+  ctx.arc(9.6 * s, -4.1 * s, 0.95 * s, 0, Math.PI * 2);
+  ctx.arc(9.6 * s, 4.1 * s, 0.95 * s, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -1209,23 +1374,28 @@ function drawFeather(ctx, prey, time) {
   const pal = prey.palette || FEATHER_PALETTES[0];
   const cord = prey.spine;
 
-  // Delicate curving cat-wand string trailing behind the feather
-  if (cord.length > 2) {
+  // Smooth curved wand silk cord trailing behind the feather
+  if (cord.length > 3) {
     ctx.save();
     ctx.lineCap = 'round';
-    for (let i = 1; i < cord.length; i++) {
+    ctx.lineJoin = 'round';
+    for (let i = 1; i < cord.length - 1; i++) {
       const ratio = 1 - i / cord.length;
-      ctx.strokeStyle = `rgba(235, 244, 250, ${(ratio * 0.42).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.8, 1.5 * ratio * s);
+      const x0 = i === 1 ? cord[0].x : (cord[i - 1].x + cord[i].x) * 0.5;
+      const y0 = i === 1 ? cord[0].y : (cord[i - 1].y + cord[i].y) * 0.5;
+      const x1 = (cord[i].x + cord[i + 1].x) * 0.5;
+      const y1 = (cord[i].y + cord[i + 1].y) * 0.5;
+      ctx.strokeStyle = `rgba(235, 245, 250, ${(ratio * 0.44).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.8, 1.55 * ratio * s);
       ctx.beginPath();
-      ctx.moveTo(cord[i - 1].x, cord[i - 1].y);
-      ctx.lineTo(cord[i].x, cord[i].y);
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cord[i].x, cord[i].y, x1, y1);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // Soft luminous glow around feather
+  // Soft luminous glow
   const glowR = 44 * s;
   const glow = ctx.createRadialGradient(prey.x, prey.y, 4 * s, prey.x, prey.y, glowR);
   glow.addColorStop(0, pal.glow);
@@ -1235,70 +1405,86 @@ function drawFeather(ctx, prey, time) {
   ctx.arc(prey.x, prey.y, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  const flutter = Math.sin(time * (prey.state === 'pause' ? 7.5 : 13) + prey.index) * 0.14;
+  const flutter = Math.sin(time * (prey.state === 'pause' ? 7.2 : 12.5) + prey.index) * 0.13;
+  const bend = Math.sin(prey.phase * 1.8) * 2.2 * s;
 
   ctx.save();
   ctx.translate(prey.x, prey.y);
   ctx.rotate(prey.angle + flutter);
 
-  // Subtle floating shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  // Soft floating shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(2 * s, 8 * s, 26 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(3 * s, 8 * s, 26 * s, 9.5 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sculpted layered plume silhouette with organic barb notches
-  const bodyGrad = ctx.createLinearGradient(-18 * s, 0, 28 * s, 0);
+  // Organic layered plume built from smooth flowing curves + subtle feather-splits
+  const bodyGrad = ctx.createLinearGradient(-16 * s, 0, 30 * s, 0);
   bodyGrad.addColorStop(0, pal.main);
-  bodyGrad.addColorStop(0.62, pal.main);
+  bodyGrad.addColorStop(0.58, pal.main);
   bodyGrad.addColorStop(1, pal.tip);
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.moveTo(-18 * s, 0);
-  // Upper plume edge with subtle natural notches
-  ctx.quadraticCurveTo(-8 * s, -12 * s, 2 * s, -12.5 * s);
-  ctx.lineTo(4 * s, -7.5 * s);
-  ctx.lineTo(7 * s, -12 * s);
-  ctx.quadraticCurveTo(18 * s, -11.5 * s, 28 * s, 0);
-  // Lower plume edge
-  ctx.quadraticCurveTo(18 * s, 11.5 * s, 9 * s, 12 * s);
-  ctx.lineTo(6 * s, 7 * s);
-  ctx.lineTo(3 * s, 12.2 * s);
-  ctx.quadraticCurveTo(-8 * s, 12 * s, -18 * s, 0);
+  ctx.moveTo(-16 * s, 0);
+  // Flowing upper vane with gentle organic curve
+  ctx.bezierCurveTo(-10 * s, -11.5 * s, 6 * s, -14.5 * s + bend * 0.5, 29 * s, bend * 0.8);
+  // Flowing lower vane
+  ctx.bezierCurveTo(6 * s, 14.5 * s + bend * 0.5, -10 * s, 11.5 * s, -16 * s, 0);
   ctx.closePath();
   ctx.fill();
 
-  // Fine glowing barb lines for tactile feather texture
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.lineWidth = 1.0 * s;
-  for (let b = -10; b <= 18; b += 5.5) {
-    const hBarb = (1 - Math.abs(b - 4) / 26) * 10.5 * s;
-    ctx.beginPath();
-    ctx.moveTo(b * s, 0);
-    ctx.lineTo((b + 5.5) * s, -hBarb);
-    ctx.moveTo(b * s, 0);
-    ctx.lineTo((b + 5.5) * s, hBarb);
-    ctx.stroke();
+  // Rich individual sweeping feather barbs (tactile, feathery texture!)
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const qx = (-13 + t * 36) * s;
+    const qy = (t * t) * bend * 0.7;
+    const vaneW = Math.sin(t * Math.PI) * 12.2 * s;
+    if (vaneW < 1.5) continue;
+
+    ctx.strokeStyle = i > 7 ? 'rgba(255, 252, 220, 0.45)' : 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 1.05 * s;
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.moveTo(qx, qy);
+      ctx.quadraticCurveTo(qx + 4 * s, qy + side * vaneW * 0.65, qx + 7.5 * s, qy + side * vaneW);
+      ctx.stroke();
+    });
   }
 
-  // Luminous central quill shaft (rachis)
+  // Soft downy fluff puffs right near the golden bell collar
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(-13.5 * s, -3.5 * s, 4.2 * s, 2.4 * s, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-13.5 * s, 3.5 * s, 4.2 * s, 2.4 * s, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gently curving central quill shaft (rachis)
   ctx.strokeStyle = pal.shaft;
-  ctx.lineWidth = 2.0 * s;
+  ctx.lineWidth = 1.9 * s;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-22 * s, 0);
-  ctx.quadraticCurveTo(4 * s, -1.2 * s, 26 * s, 0);
+  ctx.moveTo(-21 * s, 0);
+  ctx.quadraticCurveTo(4 * s, bend * 0.35, 27.5 * s, bend * 0.78);
   ctx.stroke();
 
-  // Tiny gold bell bead at wand attachment point
-  ctx.fillStyle = '#ffd166';
+  // Tiny sculpted golden cat-wand bell with sound slit & specular gleam
+  ctx.fillStyle = '#f5c249';
   ctx.beginPath();
-  ctx.arc(-18.5 * s, 0, 3.4 * s, 0, Math.PI * 2);
+  ctx.arc(-18.5 * s, 0, 3.8 * s, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+
+  ctx.strokeStyle = '#7c580c';
+  ctx.lineWidth = 0.9 * s;
   ctx.beginPath();
-  ctx.arc(-19.3 * s, -1.0 * s, 1.1 * s, 0, Math.PI * 2);
+  ctx.moveTo(-19.5 * s, -1.8 * s);
+  ctx.lineTo(-17.5 * s, 1.8 * s);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff9e6';
+  ctx.beginPath();
+  ctx.arc(-19.8 * s, -1.3 * s, 1.15 * s, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
