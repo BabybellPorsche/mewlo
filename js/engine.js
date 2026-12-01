@@ -6,8 +6,8 @@ import {
   markPreyCaught,
   startlePrey,
   updatePrey,
-} from './preys.js';
-import { soundEngine } from './audio.js';
+} from './preys.js?v=1.0.1';
+import { soundEngine } from './audio.js?v=1.0.1';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -136,9 +136,10 @@ export class GameEngine {
   }
 
   start({ world, speed, count }) {
+    const safeCount = Math.max(1, Math.min(3, Number(count) || 1));
     this.world = world;
     this.speed = speed;
-    this.count = count;
+    this.count = safeCount;
 
     this.resize();
 
@@ -148,14 +149,14 @@ export class GameEngine {
     this.activePointers.clear();
 
     const bounds = this.getBounds();
-    for (let i = 0; i < count; i++) {
-      this.preys.push(createPrey(world, i, bounds, this.scale));
+    for (let i = 0; i < safeCount; i++) {
+      this.preys.push(createPrey(world, i, bounds, this.scale, safeCount));
     }
 
     this.stats = {
       catches: 0,
       taps: 0,
-      startedAt: performance.now(),
+      activeSeconds: 0,
     };
 
     this.running = true;
@@ -206,12 +207,16 @@ export class GameEngine {
     this.canvas.removeEventListener('touchstart', this._onTouchBlock);
     this.canvas.removeEventListener('touchmove', this._onTouchBlock);
 
-    const durationSec = Math.max(1, Math.round((performance.now() - this.stats.startedAt) / 1000));
+    const durationSec = Math.max(1, Math.round(this.stats.activeSeconds));
     return {
       catches: this.stats.catches,
       taps: this.stats.taps,
       durationSec,
     };
+  }
+
+  clearPointers() {
+    this.activePointers.clear();
   }
 
   handlePointerDown(e) {
@@ -289,6 +294,7 @@ export class GameEngine {
   }
 
   spawnTapRipple(x, y, intensity = 1) {
+    if (this.ripples.length >= 24) this.ripples.shift();
     const theme = WORLD_THEMES[this.world];
     const maxR = (this.world === 'koi' ? 88 : 54) * this.scale * intensity;
     this.ripples.push({
@@ -332,8 +338,11 @@ export class GameEngine {
       isDouble: false,
     });
 
-    // Tactile burst particles (bubbles / stardust / sparks)
+    // Tactile burst particles (bubbles / stardust / sparks), capped for sustained 60-120fps
     const count = this.world === 'koi' ? 14 : 18;
+    while (this.particles.length + count > 96) {
+      this.particles.shift();
+    }
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
       const spd = (75 + Math.random() * 175) * s;
@@ -355,8 +364,13 @@ export class GameEngine {
     if (!this.running) return;
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
+    if (document.visibilityState === 'hidden') {
+      this.rafId = requestAnimationFrame(this._loop);
+      return;
+    }
     const dt = clamp(rawDt, 0.001, 0.05);
     this.elapsed += dt;
+    this.stats.activeSeconds += dt;
 
     this.update(dt);
     this.render();
@@ -368,7 +382,7 @@ export class GameEngine {
     const bounds = this.getBounds();
 
     for (const prey of this.preys) {
-      updatePrey(prey, dt, bounds, this.speed, this.scale, (w) => soundEngine.playDart(w));
+      updatePrey(prey, dt, bounds, this.speed, this.scale, (w) => soundEngine.playDart(w), this.preys);
     }
 
     // Update ripples

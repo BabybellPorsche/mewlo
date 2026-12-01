@@ -1,14 +1,14 @@
-const CACHE_NAME = 'mewlo-pwa-v5';
+const CACHE_NAME = 'mewlo-prod-v1';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=1.0.1',
   './manifest.webmanifest',
-  './js/app.js',
-  './js/audio.js',
-  './js/preys.js',
-  './js/engine.js',
-  './js/previews.js',
+  './js/app.js?v=1.0.1',
+  './js/audio.js?v=1.0.1',
+  './js/preys.js?v=1.0.1',
+  './js/engine.js?v=1.0.1',
+  './js/previews.js?v=1.0.1',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -23,9 +23,12 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
 });
 
@@ -34,9 +37,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML/CSS/JS so updates appear immediately on iPhone, with offline cache fallback
+  // Bypass stale HTTP disk cache on GitHub Pages (max-age=600) while preserving offline support
+  const netReq = new Request(event.request, { cache: 'no-cache' });
   event.respondWith(
-    fetch(event.request)
+    fetch(netReq)
       .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
@@ -44,6 +48,8 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then((exact) => exact || caches.match(event.request, { ignoreSearch: true }))
+      )
   );
 });

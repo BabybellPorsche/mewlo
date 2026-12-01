@@ -128,14 +128,29 @@ function lerpAngle(current, target, t) {
   return current + diff * clamp(t, 0, 1);
 }
 
-export function createPrey(world, index, bounds, scale) {
-  const margin = 64 * scale;
-  const x = randRange(margin, Math.max(margin + 10, bounds.width - margin));
-  const y = randRange(
-    Math.max(margin, bounds.safeTop + 72),
-    Math.max(margin + 90, bounds.height - margin)
-  );
-  const angle = randRange(0, Math.PI * 2);
+export function createPrey(world, index, bounds, scale, totalCount = 1) {
+  const margin = Math.min(64 * scale, bounds.width * 0.2, bounds.height * 0.2);
+  const minY = Math.min(bounds.height * 0.4, Math.max(margin, bounds.safeTop + 88));
+  const maxY = Math.max(minY + 20, bounds.height - margin);
+  const minX = margin;
+  const maxX = Math.max(minX + 20, bounds.width - margin);
+
+  // Space multiple preys across distinct zones so 2 or 3 are immediately clearly visible
+  let x;
+  let y;
+  if (totalCount > 1) {
+    const slotAngle = ((Math.PI * 2) / totalCount) * index + 0.65;
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.52;
+    const rx = (maxX - minX) * 0.28;
+    const ry = (maxY - minY) * 0.26;
+    x = clamp(cx + Math.cos(slotAngle) * rx + randRange(-18, 18), minX, maxX);
+    y = clamp(cy + Math.sin(slotAngle) * ry + randRange(-18, 18), minY, maxY);
+  } else {
+    x = randRange(minX, maxX);
+    y = randRange(minY, maxY);
+  }
+  const angle = totalCount > 1 ? ((Math.PI * 2) / totalCount) * index + randRange(-0.4, 0.4) : randRange(0, Math.PI * 2);
 
   const prey = {
     world,
@@ -288,7 +303,7 @@ function respawnAtEdge(prey, bounds) {
   initBodyNodes(prey);
 }
 
-export function updatePrey(prey, dt, bounds, speedKey, scale, onDart) {
+export function updatePrey(prey, dt, bounds, speedKey, scale, onDart, allPreys = null) {
   prey.scale = scale;
   const profile = SPEED_PROFILES[speedKey] || SPEED_PROFILES.normal;
   const speedScale = Math.min(bounds.width, bounds.height) / 393;
@@ -452,6 +467,23 @@ export function updatePrey(prey, dt, bounds, speedKey, scale, onDart) {
     const push = ((exitKeepout - exDist) / exitKeepout) * 2.2;
     steerX += (exDx / exDist) * push;
     steerY += (exDy / exDist) * push;
+  }
+
+  // Gentle separation between multiple preys so 2 or 3 spread naturally across the screen
+  if (allPreys && allPreys.length > 1) {
+    const sepRange = 94 * scale;
+    for (let i = 0; i < allPreys.length; i++) {
+      const other = allPreys[i];
+      if (other === prey || other.state === 'caught' || other.state === 'hidden') continue;
+      const dx = prey.x - other.x;
+      const dy = prey.y - other.y;
+      const d = Math.hypot(dx, dy);
+      if (d < sepRange && d > 0.1) {
+        const push = ((sepRange - d) / sepRange) * 1.45;
+        steerX += (dx / d) * push;
+        steerY += (dy / d) * push;
+      }
+    }
   }
 
   if (Math.abs(steerX) > 0.01 || Math.abs(steerY) > 0.01) {
@@ -1323,8 +1355,9 @@ function drawSpider(ctx, prey, time) {
   ctx.ellipse(-10.5 * s, 0, 12.0 * s, 9.4 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp symmetric gold orb-weaver pattern (high contrast for cat eyes)
-  ctx.fillStyle = '#f4d35e';
+  // Crisp symmetric orb-weaver pattern (distinct high-contrast colorways when Prey = 2 or 3)
+  const spiderMarks = ['#f4d35e', '#5eead4', '#e2e8f0'];
+  ctx.fillStyle = spiderMarks[prey.index % spiderMarks.length];
   ctx.beginPath();
   ctx.moveTo(-4.5 * s, 0);
   ctx.quadraticCurveTo(-9.5 * s, -4.6 * s, -14.5 * s, -2.0 * s);

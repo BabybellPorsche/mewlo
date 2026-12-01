@@ -1,12 +1,13 @@
-import { soundEngine } from './audio.js';
-import { WORLD_THEMES } from './preys.js';
-import { GameEngine } from './engine.js';
-import { CardPreviews } from './previews.js';
+import { soundEngine } from './audio.js?v=1.0.1';
+import { SPEED_PROFILES, WORLD_THEMES } from './preys.js?v=1.0.1';
+import { GameEngine } from './engine.js?v=1.0.1';
+import { CardPreviews } from './previews.js?v=1.0.1';
 
 const PREFS_KEY = 'mewlo_prefs_v1';
 const BANNER_DISMISSED_KEY = 'mewlo_install_dismissed';
 const EXIT_HOLD_MS = 2500;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 20;
+const SPEED_ORDER = ['calm', 'normal', 'kitten'];
 
 const WORLD_NAMES = {
   koi: 'Koi',
@@ -17,20 +18,29 @@ const WORLD_NAMES = {
   feather: 'Feather',
 };
 
-function loadJson(key, fallback) {
+function sanitizePrefs(raw) {
+  const world = raw && WORLD_THEMES[raw.world] ? raw.world : 'koi';
+  const speed = raw && SPEED_PROFILES[raw.speed] ? raw.speed : 'normal';
+  const parsedCount = Number(raw && raw.count);
+  const count = parsedCount === 2 || parsedCount === 3 ? parsedCount : 1;
+  const sound = raw && typeof raw.sound === 'boolean' ? raw.sound : true;
+  return { world, speed, count, sound };
+}
+
+function loadPrefs() {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    const raw = localStorage.getItem(PREFS_KEY);
+    return sanitizePrefs(raw ? JSON.parse(raw) : null);
   } catch {
-    return fallback;
+    return sanitizePrefs(null);
   }
 }
 
-function saveJson(key, value) {
+function savePrefs(prefs) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
-    // Ignore storage errors
+    // Ignore storage errors in private browsing
   }
 }
 
@@ -58,7 +68,7 @@ class MewloApp {
       window.matchMedia('(display-mode: standalone)').matches
     ) {
       document.documentElement.classList.add('is-standalone');
-      // Nudge iOS standalone WebKit compositor on cold launch to prevent stale top-edge haze
+      // Nudge iOS standalone WebKit compositor on cold launch to clear stale top-edge haze
       window.addEventListener('load', () => {
         const probe = document.createElement('div');
         probe.style.cssText =
@@ -69,15 +79,10 @@ class MewloApp {
       });
     }
 
-    this.prefs = loadJson(PREFS_KEY, {
-      world: 'koi',
-      speed: 'normal',
-      count: 1,
-      sound: true,
-    });
-
+    this.prefs = loadPrefs();
     this.view = 'home'; // home | play | summary
     this.wakeLock = null;
+    this.swReg = null;
 
     this.exitHold = {
       active: false,
@@ -93,6 +98,7 @@ class MewloApp {
     this.cacheDom();
     this.engine = new GameEngine(this.dom.gameCanvas);
     this.previews = new CardPreviews();
+    this.previews.setConfig({ count: this.prefs.count, speed: this.prefs.speed });
 
     soundEngine.setEnabled(this.prefs.sound);
 
@@ -127,9 +133,11 @@ class MewloApp {
       worldCards: qa('.world-card'),
       previewCanvases: qa('canvas[data-preview]'),
 
+      speedControl: q('#speedControl'),
       speedThumb: q('#speedThumb'),
       speedButtons: qa('#speedControl .seg-btn'),
 
+      countControl: q('#countControl'),
       countThumb: q('#countThumb'),
       countButtons: qa('#countControl .seg-btn'),
 
@@ -161,6 +169,35 @@ class MewloApp {
     }
   }
 
+  bindSegmentedControl(container, buttons, onSelectIndex) {
+    let lastPointerTime = 0;
+
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      e.preventDefault();
+      lastPointerTime = performance.now();
+
+      const btn = e.target.closest('.seg-btn');
+      let idx = btn ? Array.from(buttons).indexOf(btn) : -1;
+      if (idx < 0) {
+        const rect = container.getBoundingClientRect();
+        if (rect.width > 0) {
+          idx = Math.min(buttons.length - 1, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * buttons.length)));
+        }
+      }
+      if (idx >= 0) onSelectIndex(idx);
+    });
+
+    // Keyboard / assistive technology click handler
+    container.addEventListener('click', (e) => {
+      if (performance.now() - lastPointerTime < 450) return;
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      const idx = Array.from(buttons).indexOf(btn);
+      if (idx >= 0) onSelectIndex(idx);
+    });
+  }
+
   bindEvents() {
     this.dom.installDismiss.addEventListener('click', () => {
       this.dom.installBanner.hidden = true;
@@ -169,40 +206,63 @@ class MewloApp {
       } catch {
         // Ignore
       }
+      requestAnimationFrame(() => {
+        if (this.view === 'home') {
+          this.previews.mount(Array.from(this.dom.previewCanvases));
+        }
+      });
     });
 
+    // Prey card selection (instant touch + keyboard accessible)
     this.dom.worldCards.forEach((card) => {
-      card.addEventListener('click', () => {
+      let lastDown = 0;
+      const selectCard = () => {
         const world = card.dataset.world;
         if (!world || !WORLD_THEMES[world]) return;
+        if (this.prefs.world === world) return;
         this.prefs.world = world;
-        saveJson(PREFS_KEY, this.prefs);
+        savePrefs(this.prefs);
         soundEngine.playUiTick();
         this.syncControlsUI();
+      };
+
+      card.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        lastDown = performance.now();
+        selectCard();
+      });
+
+      card.addEventListener('click', () => {
+        if (performance.now() - lastDown < 450) return;
+        selectCard();
       });
     });
 
-    this.dom.speedButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.prefs.speed = btn.dataset.speed;
-        saveJson(PREFS_KEY, this.prefs);
-        soundEngine.playUiTick();
-        this.syncControlsUI();
-      });
+    // Speed segmented control (0ms response across entire track)
+    this.bindSegmentedControl(this.dom.speedControl, this.dom.speedButtons, (idx) => {
+      const nextSpeed = SPEED_ORDER[idx] || 'normal';
+      if (this.prefs.speed === nextSpeed) return;
+      this.prefs.speed = nextSpeed;
+      savePrefs(this.prefs);
+      this.previews.setConfig({ count: this.prefs.count, speed: this.prefs.speed });
+      soundEngine.playUiTick();
+      this.syncControlsUI();
     });
 
-    this.dom.countButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.prefs.count = Number(btn.dataset.count) || 1;
-        saveJson(PREFS_KEY, this.prefs);
-        soundEngine.playUiTick();
-        this.syncControlsUI();
-      });
+    // Prey count segmented control (0ms response across entire track + live preview update)
+    this.bindSegmentedControl(this.dom.countControl, this.dom.countButtons, (idx) => {
+      const nextCount = idx + 1;
+      if (this.prefs.count === nextCount) return;
+      this.prefs.count = nextCount;
+      savePrefs(this.prefs);
+      this.previews.setConfig({ count: this.prefs.count, speed: this.prefs.speed });
+      soundEngine.playUiTick();
+      this.syncControlsUI();
     });
 
     this.dom.soundToggle.addEventListener('change', (e) => {
       this.prefs.sound = Boolean(e.target.checked);
-      saveJson(PREFS_KEY, this.prefs);
+      savePrefs(this.prefs);
       soundEngine.setEnabled(this.prefs.sound);
       if (this.prefs.sound) soundEngine.playUiTick();
     });
@@ -233,9 +293,21 @@ class MewloApp {
     document.addEventListener('gesturechange', blockGesture, { passive: false });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.view === 'play') {
-        this.requestWakeLock();
+      if (document.visibilityState === 'visible') {
+        if (this.swReg) this.swReg.update().catch(() => {});
+        if (this.view === 'play') {
+          this.requestWakeLock();
+          soundEngine.unlock();
+        }
+      } else {
+        this.engine.clearPointers();
+        if (this.exitHold.active) this.cancelExitHold(false);
       }
+    });
+
+    window.addEventListener('blur', () => {
+      this.engine.clearPointers();
+      if (this.exitHold.active) this.cancelExitHold(false);
     });
 
     let resizeDebounce = null;
@@ -244,7 +316,7 @@ class MewloApp {
       clearTimeout(resizeDebounce);
       resizeDebounce = setTimeout(() => {
         this.previews.mount(Array.from(this.dom.previewCanvases));
-      }, 140);
+      }, 120);
     });
 
     this.bindExitButton();
@@ -427,6 +499,7 @@ class MewloApp {
     this.dom.homeScreen.classList.remove('is-hidden');
 
     requestAnimationFrame(() => {
+      this.previews.setConfig({ count: this.prefs.count, speed: this.prefs.speed });
       this.previews.mount(Array.from(this.dom.previewCanvases));
       this.previews.start();
     });
@@ -439,8 +512,7 @@ class MewloApp {
       card.setAttribute('aria-checked', String(selected));
     });
 
-    const speedOrder = ['calm', 'normal', 'kitten'];
-    const speedIdx = Math.max(0, speedOrder.indexOf(this.prefs.speed));
+    const speedIdx = Math.max(0, SPEED_ORDER.indexOf(this.prefs.speed));
     this.dom.speedThumb.style.transform = `translateX(${speedIdx * 100}%)`;
     this.dom.speedButtons.forEach((btn, i) => {
       const active = i === speedIdx;
@@ -492,7 +564,13 @@ class MewloApp {
   registerServiceWorker() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        navigator.serviceWorker
+          .register('./sw.js?v=1.0.1', { scope: './' })
+          .then((reg) => {
+            this.swReg = reg;
+            reg.update().catch(() => {});
+          })
+          .catch(() => {});
       });
     }
   }
