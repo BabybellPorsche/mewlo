@@ -13,6 +13,8 @@ const WORLD_NAMES = {
   firefly: 'Firefly',
   mouse: 'Mouse',
   laser: 'Laser',
+  spider: 'Spider',
+  feather: 'Feather',
 };
 
 function loadJson(key, fallback) {
@@ -56,6 +58,15 @@ class MewloApp {
       window.matchMedia('(display-mode: standalone)').matches
     ) {
       document.documentElement.classList.add('is-standalone');
+      // Nudge iOS standalone WebKit compositor on cold launch to prevent stale top-edge haze
+      window.addEventListener('load', () => {
+        const probe = document.createElement('div');
+        probe.style.cssText =
+          'position:fixed;top:0;left:0;width:100%;height:1px;background:rgba(255,255,255,0.01);z-index:2147483647;pointer-events:none;';
+        document.body.appendChild(probe);
+        void probe.offsetWidth;
+        setTimeout(() => probe.remove(), 250);
+      });
     }
 
     this.prefs = loadJson(PREFS_KEY, {
@@ -353,6 +364,7 @@ class MewloApp {
     this.previews.stop();
 
     const theme = WORLD_THEMES[this.prefs.world] || WORLD_THEMES.koi;
+    document.body.classList.add('is-playing');
     this.setChromeColor(theme.bgTop);
     this.dom.playScreen.style.backgroundColor = theme.bgTop;
 
@@ -408,6 +420,7 @@ class MewloApp {
 
   showHome() {
     this.view = 'home';
+    document.body.classList.remove('is-playing');
     this.setChromeColor('#000000');
     this.dom.playScreen.classList.remove('is-active');
     this.dom.playScreen.setAttribute('aria-hidden', 'true');

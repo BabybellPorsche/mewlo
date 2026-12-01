@@ -44,21 +44,6 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* Fix WebKit standalone PWA bottom black chin (100dvh excludes Home Indicator) */
-html.is-standalone,
-html.is-standalone body {
-  height: 100vh;
-  min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-}
-
-@media (display-mode: standalone) {
-  html,
-  body {
-    height: 100vh;
-    min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 button,
 input {
   font-family: inherit;
@@ -72,16 +57,20 @@ button {
   padding: 0;
 }
 
-/* Solid opaque top anchor lifts iOS 26 standalone PWA Liquid Glass status-bar blur */
+/* Solid fixed strip across the top status-bar safe area to neutralize iOS 26 blur */
 .status-bar-anchor {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 12px;
+  height: max(env(safe-area-inset-top, 0px), 20px);
   background-color: #000000;
-  z-index: 40;
+  z-index: 9999;
   pointer-events: none;
+}
+
+body.is-playing .status-bar-anchor {
+  height: 10px;
 }
 
 /* Hidden zero-size probe so JS reads exact resolved safe-area pixels */
@@ -100,14 +89,13 @@ button {
 }
 
 /* =========================================================
-   HOME SCREEN — Crisp OLED Native iOS Layout
+   HOME SCREEN — Clean Native iOS OLED Layout
    ========================================================= */
 .home-screen {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -116,31 +104,19 @@ button {
   transition: opacity 0.24s ease;
 }
 
-html.is-standalone .home-screen {
-  height: 100vh;
-  min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-}
-
-@media (display-mode: standalone) {
-  .home-screen {
-    height: 100vh;
-    min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 .home-screen.is-hidden {
   opacity: 0;
   pointer-events: none;
 }
 
-/* Solid opaque top header cleanly clears Dynamic Island / notch without iOS blur */
+/* Positioned cleanly below both Dynamic Island and iOS 26 top blur feathering zone */
 .app-header {
   flex: 0 0 auto;
   background-color: var(--bg);
-  padding-top: calc(max(var(--sat), 16px) + 6px);
+  padding-top: calc(max(var(--sat), 16px) + 26px);
   padding-left: calc(max(var(--sal), 16px));
   padding-right: calc(max(var(--sar), 16px));
-  padding-bottom: 12px;
+  padding-bottom: 10px;
 }
 
 .app-header-inner {
@@ -150,30 +126,6 @@ html.is-standalone .home-screen {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.home-scroll {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-  padding-top: 4px;
-  padding-left: calc(max(var(--sal), 16px));
-  padding-right: calc(max(var(--sar), 16px));
-  padding-bottom: 12px;
-}
-
-.home-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.home-inner {
-  width: 100%;
-  max-width: 440px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 .brand-icon {
@@ -192,12 +144,36 @@ html.is-standalone .home-screen {
   color: var(--text-primary);
 }
 
-/* Smart Safari Install Tip */
+.home-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 4px;
+  padding-left: calc(max(var(--sal), 16px));
+  padding-right: calc(max(var(--sar), 16px));
+  padding-bottom: 10px;
+}
+
+.home-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.home-inner {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Smart Safari Install Tip (auto-hidden in standalone PWA) */
 .install-banner {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 14px;
   background-color: var(--surface);
 }
@@ -229,18 +205,18 @@ html.is-standalone .home-screen {
   flex-shrink: 0;
 }
 
-/* 2x2 Pure Artwork Prey Grid */
+/* 2x3 Pure Artwork Live Prey Grid */
 .world-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 11px;
 }
 
 .world-card {
   position: relative;
   width: 100%;
-  height: clamp(114px, 16.5vh, 148px);
-  border-radius: 20px;
+  height: clamp(96px, 13.6vh, 132px);
+  border-radius: 19px;
   overflow: hidden;
   background-color: #0d0e12;
   outline: 1px solid rgba(255, 255, 255, 0.09);
@@ -271,17 +247,17 @@ html.is-standalone .home-screen {
   background: linear-gradient(
     to top,
     rgba(0, 0, 0, 0.72) 0%,
-    rgba(0, 0, 0, 0.16) 44%,
-    rgba(0, 0, 0, 0) 75%
+    rgba(0, 0, 0, 0.14) 46%,
+    rgba(0, 0, 0, 0) 76%
   );
   pointer-events: none;
 }
 
 .world-name {
   position: absolute;
-  left: 14px;
-  bottom: 12px;
-  font-size: 16px;
+  left: 13px;
+  bottom: 10px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: rgba(245, 245, 247, 0.72);
@@ -304,7 +280,7 @@ html.is-standalone .home-screen {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 52px;
+  min-height: 49px;
 }
 
 .setting-row-toggle {
@@ -317,7 +293,7 @@ html.is-standalone .home-screen {
 }
 
 .setting-label {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 450;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -335,11 +311,11 @@ html.is-standalone .home-screen {
 }
 
 .segmented-speed {
-  width: 214px;
+  width: 210px;
 }
 
 .segmented-count {
-  width: 138px;
+  width: 136px;
 }
 
 .seg-thumb {
@@ -358,7 +334,7 @@ html.is-standalone .home-screen {
 .seg-btn {
   position: relative;
   z-index: 1;
-  height: 30px;
+  height: 29px;
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -418,14 +394,14 @@ html.is-standalone .home-screen {
 }
 
 /* =========================================================
-   CLEAN BOTTOM ACTION FOOTER
+   CLEAN BOTTOM ACTION FOOTER (Proper Home-Indicator Clearance)
    ========================================================= */
 .action-dock {
   flex: 0 0 auto;
   padding-top: 8px;
   padding-left: calc(max(var(--sal), 16px));
   padding-right: calc(max(var(--sar), 16px));
-  padding-bottom: calc(max(var(--sab), 16px) + 6px);
+  padding-bottom: calc(max(var(--sab), 22px) + 12px);
   background-color: var(--bg);
 }
 
@@ -435,7 +411,7 @@ html.is-standalone .home-screen {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .exit-hint-row {
@@ -500,10 +476,7 @@ html.is-standalone .home-screen {
    ========================================================= */
 .play-screen {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   z-index: 10;
@@ -512,18 +485,6 @@ html.is-standalone .home-screen {
   pointer-events: none;
   touch-action: none;
   transition: opacity 0.24s ease;
-}
-
-html.is-standalone .play-screen {
-  height: 100vh;
-  min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-}
-
-@media (display-mode: standalone) {
-  .play-screen {
-    height: 100vh;
-    min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 .play-screen.is-active {
@@ -540,10 +501,10 @@ html.is-standalone .play-screen {
   touch-action: none;
 }
 
-/* Safe-area-aware top-left secret human exit */
+/* Safe-area-aware top-left secret human exit (below iOS 26 blur zone) */
 .exit-zone {
   position: fixed;
-  top: calc(max(var(--sat), 14px) + 6px);
+  top: calc(max(var(--sat), 14px) + 26px);
   left: calc(max(var(--sal), 14px) + 4px);
   z-index: 20;
   display: flex;
@@ -674,28 +635,18 @@ html.is-standalone .play-screen {
 .summary-backdrop {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 30;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: 12px;
-  padding-bottom: calc(max(var(--sab), 14px) + 4px);
+  padding-bottom: calc(max(var(--sab), 20px) + 8px);
   background-color: rgba(0, 0, 0, 0.65);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.24s ease;
-}
-
-html.is-standalone .summary-backdrop {
-  height: 100vh;
-  min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-}
-
-@media (display-mode: standalone) {
-  .summary-backdrop {
-    height: 100vh;
-    min-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 .summary-backdrop.is-visible {
@@ -778,7 +729,7 @@ html.is-standalone .summary-backdrop {
    ========================================================= */
 @media (max-width: 382px) {
   .segmented-speed {
-    width: 196px;
+    width: 192px;
   }
   .segmented-count {
     width: 126px;
@@ -788,21 +739,22 @@ html.is-standalone .summary-backdrop {
   }
 }
 
-@media (max-height: 750px) {
+@media (max-height: 760px) {
   .home-inner {
-    gap: 12px;
+    gap: 11px;
   }
   .world-card {
-    height: 102px;
+    height: 86px;
   }
   .setting-row {
-    min-height: 46px;
+    min-height: 44px;
   }
   .primary-cta {
     height: 50px;
   }
 }
 
+/* Landscape iPhone & iPad/Desktop wide screens: crisp 3x2 grid */
 @media (min-width: 640px) {
   .app-header-inner,
   .home-inner,
@@ -810,10 +762,10 @@ html.is-standalone .summary-backdrop {
     max-width: 620px;
   }
   .world-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .world-card {
-    height: 132px;
+    height: 118px;
   }
   .summary-backdrop {
     align-items: center;

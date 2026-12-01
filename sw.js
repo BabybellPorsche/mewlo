@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mewlo-pwa-v3';
+const CACHE_NAME = 'mewlo-pwa-v4';
 const ASSETS = [
   './',
   './index.html',

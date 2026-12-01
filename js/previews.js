@@ -26,7 +26,14 @@ export class CardPreviews {
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const scale = world === 'koi' ? 0.56 : world === 'mouse' ? 0.62 : 0.72;
+      const scale =
+        world === 'koi'
+          ? 0.56
+          : world === 'mouse' || world === 'feather'
+            ? 0.62
+            : world === 'spider'
+              ? 0.64
+              : 0.72;
       const prey = createPrey(world, 0, {
         width,
         height,
@@ -79,8 +86,30 @@ export class CardPreviews {
     // Gentle curated Lissajous figure-8 orbit centered slightly above bottom title
     const rx = width * 0.28;
     const ry = height * 0.21;
-    const freq = world === 'laser' ? 1.55 : world === 'firefly' ? 1.2 : world === 'mouse' ? 1.15 : 0.85;
-    const offset = world === 'koi' ? 0 : world === 'firefly' ? 1.4 : world === 'mouse' ? 2.7 : 4.1;
+    const freq =
+      world === 'laser'
+        ? 1.55
+        : world === 'firefly'
+          ? 1.2
+          : world === 'spider'
+            ? 1.3
+            : world === 'feather'
+              ? 1.0
+              : world === 'mouse'
+                ? 1.15
+                : 0.85;
+    const offset =
+      world === 'koi'
+        ? 0
+        : world === 'firefly'
+          ? 1.4
+          : world === 'mouse'
+            ? 2.7
+            : world === 'laser'
+              ? 4.1
+              : world === 'spider'
+                ? 5.2
+                : 0.8;
 
     const nx = width * 0.52 + Math.sin(t * freq + offset) * rx;
     const ny = height * 0.43 + Math.sin(t * freq * 2 + offset) * ry * 0.82;
@@ -116,8 +145,8 @@ export class CardPreviews {
         curr.x = prev.x + ((px - prev.x) / nd) * segLen;
         curr.y = prev.y + ((py - prev.y) / nd) * segLen;
       }
-    } else if (world === 'mouse' && prey.spine.length > 0) {
-      const segLen = 5.0 * scale;
+    } else if ((world === 'mouse' || world === 'feather') && prey.spine.length > 0) {
+      const segLen = (world === 'feather' ? 6.0 : 5.0) * scale;
       prey.spine[0].x = prey.x - Math.cos(prey.angle) * 16 * scale;
       prey.spine[0].y = prey.y - Math.sin(prey.angle) * 16 * scale;
       for (let i = 1; i < prey.spine.length; i++) {
@@ -131,10 +160,11 @@ export class CardPreviews {
       }
     } else {
       prey.trail.unshift({ x: prey.x, y: prey.y, age: 0 });
-      const maxLen = world === 'laser' ? 14 : 10;
+      const maxLen = world === 'spider' ? 14 : world === 'laser' ? 14 : 10;
+      const maxAge = world === 'spider' ? 0.6 : 0.3;
       for (let i = prey.trail.length - 1; i >= 0; i--) {
         prey.trail[i].age += dt;
-        if (i >= maxLen || prey.trail[i].age > 0.3) prey.trail.pop();
+        if (i >= maxLen || prey.trail[i].age > maxAge) prey.trail.pop();
       }
     }
 

@@ -495,13 +495,22 @@ export class GameEngine {
         ctx.fill();
       }
       ctx.restore();
-    } else if (this.world === 'mouse') {
-      // Subtle woven minimalist mat border vignette
+    } else if (this.world === 'mouse' || this.world === 'spider') {
+      // Subtle matte surface vignette
       ctx.save();
       const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
       vig.addColorStop(0, 'rgba(255, 255, 255, 0.025)');
       vig.addColorStop(1, 'rgba(0, 0, 0, 0.36)');
       ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    } else if (this.world === 'feather') {
+      // Calm deep midnight-teal center air glow
+      ctx.save();
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.45, 16, w * 0.5, h * 0.5, Math.min(w, h) * 0.65);
+      glow.addColorStop(0, 'rgba(62, 232, 213, 0.045)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
     } else {

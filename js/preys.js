@@ -39,6 +39,26 @@ export const WORLD_THEMES = {
     ctaFrom: '#2ce6ba',
     ctaTo: '#0fa88b',
   },
+  spider: {
+    id: 'spider',
+    accent: '#f4d35e',
+    accentSecondary: '#cbd5e1',
+    bgTop: '#09080e',
+    bgBottom: '#14121f',
+    glowCss: 'rgba(244, 211, 94, 0.18)',
+    ctaFrom: '#f4d35e',
+    ctaTo: '#c89b2b',
+  },
+  feather: {
+    id: 'feather',
+    accent: '#3ee8d5',
+    accentSecondary: '#ffd166',
+    bgTop: '#040b0e',
+    bgBottom: '#0b1b21',
+    glowCss: 'rgba(62, 232, 213, 0.22)',
+    ctaFrom: '#3ee8d5',
+    ctaTo: '#149f96',
+  },
 };
 
 export const SPEED_PROFILES = {
@@ -81,6 +101,12 @@ const LASER_PALETTES = [
   { core: '#ffffff', mid: '#5effdb', outer: 'rgba(40, 255, 200, 0.55)', trail: 'rgba(66, 255, 210,' },
   { core: '#ffffff', mid: '#56d4ff', outer: 'rgba(56, 198, 255, 0.55)', trail: 'rgba(56, 198, 255,' },
   { core: '#ffffff', mid: '#ffe45e', outer: 'rgba(255, 224, 94, 0.55)', trail: 'rgba(255, 224, 94,' },
+];
+
+const FEATHER_PALETTES = [
+  { main: '#3ee8d5', tip: '#ffe066', shaft: '#f8fafc', glow: 'rgba(62, 232, 213, 0.26)' },
+  { main: '#ffd166', tip: '#56d4ff', shaft: '#fffdf5', glow: 'rgba(255, 209, 102, 0.26)' },
+  { main: '#60c8ff', tip: '#b8ff6b', shaft: '#f8fafc', glow: 'rgba(96, 200, 255, 0.26)' },
 ];
 
 function clamp(v, lo, hi) {
@@ -142,7 +168,9 @@ export function createPrey(world, index, bounds, scale) {
           ? FIREFLY_PALETTES[index % FIREFLY_PALETTES.length]
           : world === 'laser'
             ? LASER_PALETTES[index % LASER_PALETTES.length]
-            : null,
+            : world === 'feather'
+              ? FEATHER_PALETTES[index % FEATHER_PALETTES.length]
+              : null,
     spotSeed: randRange(0.2, 0.8),
   };
 
@@ -171,7 +199,17 @@ function initBodyNodes(prey) {
         y: prey.y - Math.sin(prey.angle) * (16 * prey.scale + i * segLen),
       });
     }
-  } else if (prey.world === 'firefly' || prey.world === 'laser') {
+  } else if (prey.world === 'feather') {
+    const cordCount = 14;
+    const segLen = 6.5 * prey.scale;
+    prey.spine = [];
+    for (let i = 0; i < cordCount; i++) {
+      prey.spine.push({
+        x: prey.x - Math.cos(prey.angle) * (14 * prey.scale + i * segLen),
+        y: prey.y - Math.sin(prey.angle) * (14 * prey.scale + i * segLen),
+      });
+    }
+  } else if (prey.world === 'firefly' || prey.world === 'laser' || prey.world === 'spider') {
     prey.trail = [];
   }
 }
@@ -181,11 +219,13 @@ export function getPreyHitRadius(prey) {
   const base =
     prey.world === 'koi'
       ? 46
-      : prey.world === 'mouse'
-        ? 42
-        : prey.world === 'firefly'
-          ? 38
-          : 36;
+      : prey.world === 'mouse' || prey.world === 'feather'
+        ? 44
+        : prey.world === 'spider'
+          ? 42
+          : prey.world === 'firefly'
+            ? 38
+            : 36;
   return Math.max(38, base * prey.scale);
 }
 
@@ -346,6 +386,22 @@ export function updatePrey(prey, dt, bounds, speedKey, scale, onDart) {
           ? 345 * baseUnit
           : 150 * baseUnit;
     turnRate = prey.state === 'dart' ? 8.2 : 4.8;
+  } else if (prey.world === 'spider') {
+    desiredSpeed =
+      prey.state === 'pause'
+        ? 0
+        : prey.state === 'dart'
+          ? 330 * baseUnit
+          : 132 * baseUnit;
+    turnRate = prey.state === 'dart' ? 10.2 : 6.4;
+  } else if (prey.world === 'feather') {
+    desiredSpeed =
+      prey.state === 'pause'
+        ? 14 * baseUnit
+        : prey.state === 'dart'
+          ? 315 * baseUnit
+          : 142 * baseUnit;
+    turnRate = prey.state === 'dart' ? 7.2 : 3.8;
   } else {
     // Laser dot: snappy, playful, organic laser-pointer curves
     desiredSpeed =
@@ -387,7 +443,7 @@ export function updatePrey(prey, dt, bounds, speedKey, scale, onDart) {
 
   // Gently steer away from the top-left human exit button so cats rarely paw there
   const exitCenterX = Math.max(bounds.safeLeft, 14) + 28;
-  const exitCenterY = Math.max(bounds.safeTop, 12) + 28;
+  const exitCenterY = Math.max(bounds.safeTop, 14) + 50;
   const exDx = prey.x - exitCenterX;
   const exDy = prey.y - exitCenterY;
   const exDist = Math.hypot(exDx, exDy);
@@ -500,12 +556,38 @@ function updateBodyKinematics(prey, dt) {
       curr.x = prev.x + (rx / rd) * segLen;
       curr.y = prev.y + (ry / rd) * segLen;
     }
-  } else if (prey.world === 'laser' || prey.world === 'firefly') {
-    const maxTrail = prey.world === 'laser' ? 16 : 12;
+  } else if (prey.world === 'feather' && prey.spine.length > 0) {
+    const segLen = 6.5 * prey.scale;
+    prey.spine[0].x = prey.x - Math.cos(prey.angle) * 16 * prey.scale;
+    prey.spine[0].y = prey.y - Math.sin(prey.angle) * 16 * prey.scale;
+    for (let i = 1; i < prey.spine.length; i++) {
+      const prev = prey.spine[i - 1];
+      const curr = prey.spine[i];
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      let nx = prev.x + (dx / dist) * segLen;
+      let ny = prev.y + (dy / dist) * segLen;
+
+      // Gentle silky flutter along trailing wand cord
+      const ratio = i / prey.spine.length;
+      const sway = Math.sin(prey.phase * 1.9 - i * 0.42) * 1.4 * prey.scale * ratio * dt * 12;
+      nx += (-dy / dist) * sway;
+      ny += (dx / dist) * sway;
+
+      const rx = nx - prev.x;
+      const ry = ny - prev.y;
+      const rd = Math.hypot(rx, ry) || 0.001;
+      curr.x = prev.x + (rx / rd) * segLen;
+      curr.y = prev.y + (ry / rd) * segLen;
+    }
+  } else if (prey.world === 'laser' || prey.world === 'firefly' || prey.world === 'spider') {
+    const maxTrail = prey.world === 'spider' ? 18 : prey.world === 'laser' ? 16 : 12;
+    const maxAge = prey.world === 'spider' ? 0.85 : 0.32;
     prey.trail.unshift({ x: prey.x, y: prey.y, age: 0 });
     for (let i = prey.trail.length - 1; i >= 0; i--) {
       prey.trail[i].age += dt;
-      if (i >= maxTrail || prey.trail[i].age > 0.32) {
+      if (i >= maxTrail || prey.trail[i].age > maxAge) {
         prey.trail.pop();
       }
     }
@@ -524,6 +606,10 @@ export function drawPrey(ctx, prey, time) {
     drawFirefly(ctx, prey, time);
   } else if (prey.world === 'mouse') {
     drawMouse(ctx, prey, time);
+  } else if (prey.world === 'spider') {
+    drawSpider(ctx, prey, time);
+  } else if (prey.world === 'feather') {
+    drawFeather(ctx, prey, time);
   } else {
     drawLaser(ctx, prey, time);
   }
@@ -994,4 +1080,226 @@ function drawLaser(ctx, prey, time) {
   ctx.beginPath();
   ctx.arc(prey.x, prey.y, 6.8 * s, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawSpider(ctx, prey, time) {
+  const s = prey.scale;
+
+  // Faint silk dragline behind the spider
+  if (prey.trail.length > 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < prey.trail.length; i++) {
+      const p0 = prey.trail[i - 1];
+      const p1 = prey.trail[i];
+      const ratio = 1 - i / prey.trail.length;
+      ctx.strokeStyle = `rgba(220, 226, 240, ${(ratio * 0.16).toFixed(3)})`;
+      ctx.lineWidth = 1.0 * s;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(prey.x, prey.y);
+  ctx.rotate(prey.angle);
+
+  // Soft floor shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(-2 * s, 5 * s, 21 * s, 16 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 8 articulated two-joint skittering legs
+  const legDefs = [
+    { ax: 6, ay: 4, baseAng: 0.58, len1: 14, len2: 14, phaseOff: 0 },
+    { ax: 3, ay: 5, baseAng: 1.18, len1: 15, len2: 15, phaseOff: Math.PI },
+    { ax: -1, ay: 5, baseAng: 1.78, len1: 15, len2: 15, phaseOff: 0.4 },
+    { ax: -4, ay: 4, baseAng: 2.38, len1: 16, len2: 16, phaseOff: Math.PI + 0.4 },
+  ];
+
+  const moveAmt = prey.speed > 10 ? 1 : 0;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  [-1, 1].forEach((side) => {
+    legDefs.forEach((leg, li) => {
+      const stride = moveAmt
+        ? Math.sin(prey.phase * 3.8 + leg.phaseOff + (side > 0 ? 0 : Math.PI)) * 0.34
+        : Math.sin(time * 2.2 + li * 1.4 + side) * 0.04;
+
+      const ang1 = side * (leg.baseAng + stride);
+      const kneeX = leg.ax * s + Math.cos(ang1) * leg.len1 * s;
+      const kneeY = side * leg.ay * s + Math.sin(ang1) * leg.len1 * s;
+
+      const ang2 = ang1 + side * (li < 2 ? -0.35 : 0.38) + stride * 0.45;
+      const tipX = kneeX + Math.cos(ang2) * leg.len2 * s;
+      const tipY = kneeY + Math.sin(ang2) * leg.len2 * s;
+
+      // Leg outer stroke (high-contrast silver-ivory rim so legs pop on dark OLED)
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5 * s;
+      ctx.beginPath();
+      ctx.moveTo(leg.ax * s, side * leg.ay * s);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#1e2230';
+      ctx.lineWidth = 1.2 * s;
+      ctx.stroke();
+    });
+  });
+
+  // Abdomen (sleek satin charcoal with high-contrast warm gold/ivory chevron markings)
+  const abdGrad = ctx.createRadialGradient(-9 * s, -3 * s, 2 * s, -10 * s, 0, 14 * s);
+  abdGrad.addColorStop(0, '#3a3f54');
+  abdGrad.addColorStop(1, '#161822');
+  ctx.fillStyle = abdGrad;
+  ctx.strokeStyle = 'rgba(244, 211, 94, 0.42)';
+  ctx.lineWidth = 1.2 * s;
+  ctx.beginPath();
+  ctx.ellipse(-10.5 * s, 0, 12.2 * s, 9.6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm gold marking on back (cat-visible contrast!)
+  ctx.fillStyle = '#f4d35e';
+  ctx.beginPath();
+  ctx.ellipse(-9.5 * s, 0, 5.2 * s, 3.3 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff5cc';
+  ctx.beginPath();
+  ctx.arc(-15.5 * s, 0, 2.0 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cephalothorax (front body)
+  ctx.fillStyle = '#252938';
+  ctx.beginPath();
+  ctx.ellipse(5.5 * s, 0, 7.2 * s, 6.2 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tiny front pedipalps
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.8 * s;
+  [-1, 1].forEach((side) => {
+    ctx.beginPath();
+    ctx.moveTo(11 * s, side * 2.5 * s);
+    ctx.quadraticCurveTo(15.5 * s, side * 4.5 * s, 17 * s, side * 2.0 * s);
+    ctx.stroke();
+  });
+
+  // Tiny glossy bright eyes
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(11.2 * s, -2.2 * s, 1.45 * s, 0, Math.PI * 2);
+  ctx.arc(11.2 * s, 2.2 * s, 1.45 * s, 0, Math.PI * 2);
+  ctx.arc(9.8 * s, -4.4 * s, 1.0 * s, 0, Math.PI * 2);
+  ctx.arc(9.8 * s, 4.4 * s, 1.0 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawFeather(ctx, prey, time) {
+  const s = prey.scale;
+  const pal = prey.palette || FEATHER_PALETTES[0];
+  const cord = prey.spine;
+
+  // Delicate curving cat-wand string trailing behind the feather
+  if (cord.length > 2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < cord.length; i++) {
+      const ratio = 1 - i / cord.length;
+      ctx.strokeStyle = `rgba(235, 244, 250, ${(ratio * 0.42).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.8, 1.5 * ratio * s);
+      ctx.beginPath();
+      ctx.moveTo(cord[i - 1].x, cord[i - 1].y);
+      ctx.lineTo(cord[i].x, cord[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Soft luminous glow around feather
+  const glowR = 44 * s;
+  const glow = ctx.createRadialGradient(prey.x, prey.y, 4 * s, prey.x, prey.y, glowR);
+  glow.addColorStop(0, pal.glow);
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(prey.x, prey.y, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const flutter = Math.sin(time * (prey.state === 'pause' ? 7.5 : 13) + prey.index) * 0.14;
+
+  ctx.save();
+  ctx.translate(prey.x, prey.y);
+  ctx.rotate(prey.angle + flutter);
+
+  // Subtle floating shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(2 * s, 8 * s, 26 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sculpted layered plume silhouette with organic barb notches
+  const bodyGrad = ctx.createLinearGradient(-18 * s, 0, 28 * s, 0);
+  bodyGrad.addColorStop(0, pal.main);
+  bodyGrad.addColorStop(0.62, pal.main);
+  bodyGrad.addColorStop(1, pal.tip);
+
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-18 * s, 0);
+  // Upper plume edge with subtle natural notches
+  ctx.quadraticCurveTo(-8 * s, -12 * s, 2 * s, -12.5 * s);
+  ctx.lineTo(4 * s, -7.5 * s);
+  ctx.lineTo(7 * s, -12 * s);
+  ctx.quadraticCurveTo(18 * s, -11.5 * s, 28 * s, 0);
+  // Lower plume edge
+  ctx.quadraticCurveTo(18 * s, 11.5 * s, 9 * s, 12 * s);
+  ctx.lineTo(6 * s, 7 * s);
+  ctx.lineTo(3 * s, 12.2 * s);
+  ctx.quadraticCurveTo(-8 * s, 12 * s, -18 * s, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Fine glowing barb lines for tactile feather texture
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 1.0 * s;
+  for (let b = -10; b <= 18; b += 5.5) {
+    const hBarb = (1 - Math.abs(b - 4) / 26) * 10.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(b * s, 0);
+    ctx.lineTo((b + 5.5) * s, -hBarb);
+    ctx.moveTo(b * s, 0);
+    ctx.lineTo((b + 5.5) * s, hBarb);
+    ctx.stroke();
+  }
+
+  // Luminous central quill shaft (rachis)
+  ctx.strokeStyle = pal.shaft;
+  ctx.lineWidth = 2.0 * s;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-22 * s, 0);
+  ctx.quadraticCurveTo(4 * s, -1.2 * s, 26 * s, 0);
+  ctx.stroke();
+
+  // Tiny gold bell bead at wand attachment point
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(-18.5 * s, 0, 3.4 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-19.3 * s, -1.0 * s, 1.1 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }

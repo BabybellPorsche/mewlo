@@ -124,16 +124,30 @@ class SoundEngine {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.08);
-    } else if (world === 'mouse') {
+    } else if (world === 'mouse' || world === 'spider') {
       // Soft muted floor thump
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.exponentialRampToValueAtTime(78, now + 0.055);
+      osc.frequency.setValueAtTime(world === 'spider' ? 210 : 160, now);
+      osc.frequency.exponentialRampToValueAtTime(84, now + 0.055);
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(0.05, now + 0.006);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (world === 'feather') {
+      // Gentle airy wand whoosh tap
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.05);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.025, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
@@ -190,7 +204,7 @@ class SoundEngine {
       lfo.start(now);
       osc.stop(now + 0.18);
       lfo.stop(now + 0.18);
-    } else if (world === 'mouse') {
+    } else if (world === 'mouse' || world === 'spider') {
       // Tiny soft rustle burst
       const duration = 0.09;
       const sampleRate = ctx.sampleRate;
@@ -283,6 +297,40 @@ class SoundEngine {
         gain.connect(ctx.destination);
         osc.start(t);
         osc.stop(t + 0.09);
+      });
+    } else if (world === 'spider') {
+      // Crisp soft woody marimba double-pop
+      [420, 620].forEach((freq, idx) => {
+        const t = now + idx * 0.045;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t + 0.08);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.08, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      });
+    } else if (world === 'feather') {
+      // Delicate miniature cat-wand bell tinkle
+      const bell = [2093, 3136];
+      bell.forEach((f, idx) => {
+        const t = now + idx * 0.03;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f + Math.random() * 40, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(idx === 0 ? 0.055 : 0.038, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
       });
     } else {
       // Crisp bright optical blip
