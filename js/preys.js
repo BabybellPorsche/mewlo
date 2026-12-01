@@ -643,15 +643,15 @@ function drawKoi(ctx, prey, time) {
   ctx.stroke();
   ctx.restore();
 
-  // Tiny glossy dark eyes on head
+  // Subtle glossy eyes nestled cleanly behind snout
   const headAngle = Math.atan2(spine[0].y - spine[1].y, spine[0].x - spine[1].x);
   ctx.save();
   ctx.translate(head.x, head.y);
   ctx.rotate(headAngle);
   ctx.fillStyle = '#07131e';
   ctx.beginPath();
-  ctx.arc(5 * s, -6.5 * s, 2.0 * s, 0, Math.PI * 2);
-  ctx.arc(5 * s, 6.5 * s, 2.0 * s, 0, Math.PI * 2);
+  ctx.arc(2.5 * s, -6.4 * s, 1.8 * s, 0, Math.PI * 2);
+  ctx.arc(2.5 * s, 6.4 * s, 1.8 * s, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 

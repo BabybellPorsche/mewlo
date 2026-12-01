@@ -1,14 +1,19 @@
-import { detectInitialLang, getStrings, saveLang } from './i18n.js';
 import { soundEngine } from './audio.js';
 import { WORLD_THEMES } from './preys.js';
 import { GameEngine } from './engine.js';
 import { CardPreviews } from './previews.js';
 
 const PREFS_KEY = 'mewlo_prefs_v1';
-const STATS_KEY = 'mewlo_stats_v1';
 const BANNER_DISMISSED_KEY = 'mewlo_install_dismissed';
 const EXIT_HOLD_MS = 2500;
-const RING_CIRCUMFERENCE = 2 * Math.PI * 20; // r = 20
+const RING_CIRCUMFERENCE = 2 * Math.PI * 20;
+
+const WORLD_NAMES = {
+  koi: 'Koi',
+  firefly: 'Firefly',
+  mouse: 'Mouse',
+  laser: 'Laser',
+};
 
 function loadJson(key, fallback) {
   try {
@@ -23,8 +28,14 @@ function saveJson(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota or private-mode errors
+    // Ignore storage errors
   }
+}
+
+function formatDuration(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m === 0 ? `${s}s` : `${m}m ${String(s).padStart(2, '0')}s`;
 }
 
 function isIosSafariNotStandalone() {
@@ -40,23 +51,23 @@ function isIosSafariNotStandalone() {
 
 class MewloApp {
   constructor() {
-    this.lang = detectInitialLang();
+    if (
+      window.navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches
+    ) {
+      document.documentElement.classList.add('is-standalone');
+    }
+
     this.prefs = loadJson(PREFS_KEY, {
       world: 'koi',
       speed: 'normal',
       count: 1,
       sound: true,
     });
-    this.lifetime = loadJson(STATS_KEY, {
-      totalCatches: 0,
-      sessions: 0,
-    });
 
     this.view = 'home'; // home | play | summary
     this.wakeLock = null;
-    this.lastSessionStats = null;
 
-    // Exit hold state
     this.exitHold = {
       active: false,
       pointerId: null,
@@ -75,13 +86,10 @@ class MewloApp {
     soundEngine.setEnabled(this.prefs.sound);
 
     this.bindEvents();
-    this.applyLanguage();
-    this.applyWorldTheme(this.prefs.world);
     this.syncControlsUI();
     this.updateInstallBanner();
-    this.updateLifetimeBadge();
+    this.setChromeColor('#000000');
 
-    // Mount and start miniature live previews on home cards
     requestAnimationFrame(() => {
       this.previews.mount(Array.from(this.dom.previewCanvases));
       this.previews.start();
@@ -95,43 +103,34 @@ class MewloApp {
     const qa = (sel) => document.querySelectorAll(sel);
 
     this.dom = {
-      root: document.documentElement,
+      themeColorMeta: q('#themeColorMeta'),
+      statusBarAnchor: q('#statusBarAnchor'),
       homeScreen: q('#homeScreen'),
       playScreen: q('#playScreen'),
       gameCanvas: q('#gameCanvas'),
       summaryBackdrop: q('#summaryBackdrop'),
-      summarySheet: q('#summarySheet'),
 
-      langToggle: q('#langToggle'),
-      lifetimeBadge: q('#lifetimeBadge'),
       installBanner: q('#installBanner'),
-      installBannerText: q('#installBannerText'),
       installDismiss: q('#installDismiss'),
 
       worldCards: qa('.world-card'),
       previewCanvases: qa('canvas[data-preview]'),
 
-      speedControl: q('#speedControl'),
       speedThumb: q('#speedThumb'),
       speedButtons: qa('#speedControl .seg-btn'),
 
-      countControl: q('#countControl'),
       countThumb: q('#countThumb'),
       countButtons: qa('#countControl .seg-btn'),
 
       soundToggle: q('#soundToggle'),
       startBtn: q('#startBtn'),
 
-      // Prominent human exit overlay
       exitZone: q('#exitZone'),
       exitButton: q('#exitButton'),
       exitProgressCircle: q('#exitProgressCircle'),
-      exitCallout: q('#exitCallout'),
-      exitCalloutTitle: q('#exitCalloutTitle'),
-      exitCalloutDesc: q('#exitCalloutDesc'),
+      exitCalloutText: q('#exitCalloutText'),
 
-      // Session summary
-      summaryWorldBadge: q('#summaryWorldBadge'),
+      summaryTitle: q('#summaryTitle'),
       summaryCatchesVal: q('#summaryCatchesVal'),
       summaryDurationVal: q('#summaryDurationVal'),
       summaryTapsVal: q('#summaryTapsVal'),
@@ -140,17 +139,18 @@ class MewloApp {
     };
   }
 
-  bindEvents() {
-    // Language toggle
-    this.dom.langToggle.addEventListener('click', () => {
-      this.lang = this.lang === 'nl' ? 'en' : 'nl';
-      saveLang(this.lang);
-      soundEngine.playUiTick();
-      this.applyLanguage();
-      this.updateLifetimeBadge();
-    });
+  setChromeColor(hex) {
+    document.documentElement.style.backgroundColor = hex;
+    document.body.style.backgroundColor = hex;
+    if (this.dom.statusBarAnchor) {
+      this.dom.statusBarAnchor.style.backgroundColor = hex;
+    }
+    if (this.dom.themeColorMeta) {
+      this.dom.themeColorMeta.setAttribute('content', hex);
+    }
+  }
 
-    // Install banner dismiss
+  bindEvents() {
     this.dom.installDismiss.addEventListener('click', () => {
       this.dom.installBanner.hidden = true;
       try {
@@ -160,7 +160,6 @@ class MewloApp {
       }
     });
 
-    // World selection cards
     this.dom.worldCards.forEach((card) => {
       card.addEventListener('click', () => {
         const world = card.dataset.world;
@@ -168,12 +167,10 @@ class MewloApp {
         this.prefs.world = world;
         saveJson(PREFS_KEY, this.prefs);
         soundEngine.playUiTick();
-        this.applyWorldTheme(world);
         this.syncControlsUI();
       });
     });
 
-    // Speed segmented control
     this.dom.speedButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.prefs.speed = btn.dataset.speed;
@@ -183,7 +180,6 @@ class MewloApp {
       });
     });
 
-    // Count segmented control
     this.dom.countButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.prefs.count = Number(btn.dataset.count) || 1;
@@ -193,7 +189,6 @@ class MewloApp {
       });
     });
 
-    // Sound switch
     this.dom.soundToggle.addEventListener('change', (e) => {
       this.prefs.sound = Boolean(e.target.checked);
       saveJson(PREFS_KEY, this.prefs);
@@ -201,14 +196,12 @@ class MewloApp {
       if (this.prefs.sound) soundEngine.playUiTick();
     });
 
-    // Hero Start CTA
     this.dom.startBtn.addEventListener('click', () => {
       soundEngine.unlock();
       soundEngine.playUiTick();
       this.startPlay();
     });
 
-    // Summary Sheet actions
     this.dom.playAgainBtn.addEventListener('click', () => {
       soundEngine.unlock();
       soundEngine.playUiTick();
@@ -222,21 +215,18 @@ class MewloApp {
       this.showHome();
     });
 
-    // Prevent pinch zoom & Safari gesture quirks while playing
     const blockGesture = (e) => {
       if (this.view === 'play') e.preventDefault();
     };
     document.addEventListener('gesturestart', blockGesture, { passive: false });
     document.addEventListener('gesturechange', blockGesture, { passive: false });
 
-    // Re-acquire Wake Lock if tab returns to foreground mid-play
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.view === 'play') {
         this.requestWakeLock();
       }
     });
 
-    // Re-mount card previews cleanly when screen resizes/rotates on home
     let resizeDebounce = null;
     window.addEventListener('resize', () => {
       if (this.view !== 'home') return;
@@ -246,14 +236,12 @@ class MewloApp {
       }, 140);
     });
 
-    // Secret Human Exit hold mechanics
     this.bindExitButton();
   }
 
   bindExitButton() {
     const btn = this.dom.exitButton;
 
-    // Prevent native long-press callout or scroll on the exit button
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
@@ -262,13 +250,12 @@ class MewloApp {
       e.preventDefault();
       e.stopPropagation();
 
-      // Only start if not already holding with a finger
       if (this.exitHold.active) return;
 
       try {
         btn.setPointerCapture(e.pointerId);
       } catch {
-        // Ignore capture failure on older browsers
+        // Ignore
       }
 
       clearTimeout(this.exitIntroTimer);
@@ -291,7 +278,6 @@ class MewloApp {
         e.clientX - this.exitHold.startX,
         e.clientY - this.exitHold.startY
       );
-      // Cats swipe/scratch wildly; humans hold steady within 28px
       if (drift > 28) {
         this.cancelExitHold(false);
       }
@@ -300,8 +286,7 @@ class MewloApp {
     const onRelease = (e) => {
       if (!this.exitHold.active || e.pointerId !== this.exitHold.pointerId) return;
       const heldMs = performance.now() - this.exitHold.startTime;
-      const showReminder = heldMs < 1600;
-      this.cancelExitHold(showReminder);
+      this.cancelExitHold(heldMs < 1600);
     };
 
     btn.addEventListener('pointerup', onRelease);
@@ -317,10 +302,7 @@ class MewloApp {
 
     const offset = RING_CIRCUMFERENCE * (1 - progress);
     this.dom.exitProgressCircle.style.strokeDashoffset = `${offset}`;
-
-    const s = getStrings(this.lang);
-    this.dom.exitCalloutTitle.textContent = s.exitIntroTitle;
-    this.dom.exitCalloutDesc.textContent = s.exitHolding(remainingSec);
+    this.dom.exitCalloutText.textContent = `Hold… ${remainingSec}s`;
 
     if (progress >= 1) {
       this.completeExitHold();
@@ -342,14 +324,12 @@ class MewloApp {
     this.dom.exitProgressCircle.style.strokeDashoffset = `${RING_CIRCUMFERENCE}`;
 
     if (showReminder && this.view === 'play') {
-      const s = getStrings(this.lang);
-      this.dom.exitCalloutTitle.textContent = s.exitIntroTitle;
-      this.dom.exitCalloutDesc.textContent = s.exitTapHint;
+      this.dom.exitCalloutText.textContent = 'Hold 2.5s to exit';
       this.dom.exitZone.classList.add('is-hint');
       clearTimeout(this.exitHintTimer);
       this.exitHintTimer = setTimeout(() => {
         this.dom.exitZone.classList.remove('is-hint');
-      }, 2100);
+      }, 2000);
     }
   }
 
@@ -372,17 +352,17 @@ class MewloApp {
     this.view = 'play';
     this.previews.stop();
 
+    const theme = WORLD_THEMES[this.prefs.world] || WORLD_THEMES.koi;
+    this.setChromeColor(theme.bgTop);
+    this.dom.playScreen.style.backgroundColor = theme.bgTop;
+
     this.dom.homeScreen.classList.add('is-hidden');
     this.dom.playScreen.classList.add('is-active');
     this.dom.playScreen.setAttribute('aria-hidden', 'false');
 
-    // Reset exit ring & show prominent 4.5s intro banner so user sees exactly how to stop
     this.dom.exitProgressCircle.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
     this.dom.exitProgressCircle.style.strokeDashoffset = `${RING_CIRCUMFERENCE}`;
-
-    const s = getStrings(this.lang);
-    this.dom.exitCalloutTitle.textContent = s.exitIntroTitle;
-    this.dom.exitCalloutDesc.textContent = s.exitIntroDesc;
+    this.dom.exitCalloutText.textContent = 'Hold 2.5s to exit';
 
     this.dom.exitZone.classList.remove('is-holding', 'is-hint');
     this.dom.exitZone.classList.add('is-intro');
@@ -407,23 +387,14 @@ class MewloApp {
     const stats = this.engine.stop();
     this.releaseWakeLock();
 
-    this.lastSessionStats = stats;
-    this.lifetime.totalCatches += stats.catches;
-    this.lifetime.sessions += 1;
-    saveJson(STATS_KEY, this.lifetime);
-    this.updateLifetimeBadge();
-
     this.view = 'summary';
     this.openSummary(stats);
   }
 
   openSummary(stats) {
-    const s = getStrings(this.lang);
-    const worldMeta = s.worlds[this.prefs.world];
-
-    this.dom.summaryWorldBadge.textContent = worldMeta.name;
+    this.dom.summaryTitle.textContent = WORLD_NAMES[this.prefs.world] || 'Mewlo';
     this.dom.summaryCatchesVal.textContent = String(stats.catches);
-    this.dom.summaryDurationVal.textContent = s.durationFmt(stats.durationSec);
+    this.dom.summaryDurationVal.textContent = formatDuration(stats.durationSec);
     this.dom.summaryTapsVal.textContent = String(stats.taps);
 
     this.dom.summaryBackdrop.classList.add('is-visible');
@@ -437,6 +408,7 @@ class MewloApp {
 
   showHome() {
     this.view = 'home';
+    this.setChromeColor('#000000');
     this.dom.playScreen.classList.remove('is-active');
     this.dom.playScreen.setAttribute('aria-hidden', 'true');
     this.dom.homeScreen.classList.remove('is-hidden');
@@ -447,70 +419,11 @@ class MewloApp {
     });
   }
 
-  applyLanguage() {
-    const s = getStrings(this.lang);
-    document.documentElement.lang = this.lang;
-    this.dom.langToggle.textContent = this.lang === 'nl' ? 'EN' : 'NL';
-    this.dom.langToggle.setAttribute(
-      'aria-label',
-      this.lang === 'nl' ? 'Switch to English' : 'Wissel naar Nederlands'
-    );
-
-    const setText = (sel, text) => {
-      const el = document.querySelector(sel);
-      if (el) el.textContent = text;
-    };
-
-    setText('#appSubtitle', s.subtitle);
-    setText('#installBannerText', s.installBanner);
-    setText('#sectionWorlds', s.sectionWorlds);
-    setText('#sectionSettings', s.sectionSettings);
-
-    ['koi', 'firefly', 'mouse', 'laser'].forEach((id) => {
-      setText(`[data-world-name="${id}"]`, s.worlds[id].name);
-      setText(`[data-world-desc="${id}"]`, s.worlds[id].desc);
-      setText(`[data-world-tag="${id}"]`, s.worlds[id].tag);
-    });
-
-    setText('#speedLabel', s.speedLabel);
-    setText('[data-speed="calm"]', s.speeds.calm);
-    setText('[data-speed="normal"]', s.speeds.normal);
-    setText('[data-speed="kitten"]', s.speeds.kitten);
-
-    setText('#countLabel', s.countLabel);
-    setText('#soundLabel', s.soundLabel);
-    setText('#soundHint', s.soundHint);
-
-    setText('#exitDockTitle', s.exitDockTitle);
-    setText('#exitDockDesc', s.exitDockDesc);
-    setText('#startBtnLabel', s.startButton);
-
-    setText('#summaryTitle', s.summaryTitle);
-    setText('#summaryCatchesLabel', s.summaryCatches);
-    setText('#summaryDurationLabel', s.summaryDuration);
-    setText('#summaryTapsLabel', s.summaryTaps);
-    setText('#summaryTreatTip', s.summaryTreatTip);
-    setText('#playAgainBtn', s.playAgain);
-    setText('#backHomeBtn', s.backHome);
-
-    this.dom.installDismiss.setAttribute('aria-label', s.installDismiss);
-  }
-
-  applyWorldTheme(world) {
-    const theme = WORLD_THEMES[world] || WORLD_THEMES.koi;
-    const style = this.dom.root.style;
-    style.setProperty('--accent', theme.accent);
-    style.setProperty('--accent-secondary', theme.accentSecondary);
-    style.setProperty('--ambient-glow', theme.glowCss);
-    style.setProperty('--cta-from', theme.ctaFrom);
-    style.setProperty('--cta-to', theme.ctaTo);
-  }
-
   syncControlsUI() {
     this.dom.worldCards.forEach((card) => {
       const selected = card.dataset.world === this.prefs.world;
       card.classList.toggle('is-selected', selected);
-      card.setAttribute('aria-pressed', String(selected));
+      card.setAttribute('aria-checked', String(selected));
     });
 
     const speedOrder = ['calm', 'normal', 'kitten'];
@@ -543,17 +456,6 @@ class MewloApp {
     this.dom.installBanner.hidden = dismissed || !isIosSafariNotStandalone();
   }
 
-  updateLifetimeBadge() {
-    const total = this.lifetime.totalCatches || 0;
-    if (total > 0) {
-      const s = getStrings(this.lang);
-      this.dom.lifetimeBadge.textContent = s.lifetimeBadge(total);
-      this.dom.lifetimeBadge.hidden = false;
-    } else {
-      this.dom.lifetimeBadge.hidden = true;
-    }
-  }
-
   async requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
     try {
@@ -563,7 +465,7 @@ class MewloApp {
         this.wakeLock = null;
       });
     } catch {
-      // Wake Lock not permitted or unsupported on this iOS build
+      // Ignore if unsupported
     }
   }
 

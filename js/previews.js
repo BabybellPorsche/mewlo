@@ -76,14 +76,14 @@ export class CardPreviews {
     const theme = WORLD_THEMES[world];
     const t = this.elapsed;
 
-    // Gentle curated Lissajous figure-8 orbit tailored for each preview card
-    const rx = width * 0.27;
-    const ry = height * 0.23;
+    // Gentle curated Lissajous figure-8 orbit centered slightly above bottom title
+    const rx = width * 0.28;
+    const ry = height * 0.21;
     const freq = world === 'laser' ? 1.55 : world === 'firefly' ? 1.2 : world === 'mouse' ? 1.15 : 0.85;
     const offset = world === 'koi' ? 0 : world === 'firefly' ? 1.4 : world === 'mouse' ? 2.7 : 4.1;
 
-    const nx = width * 0.5 + Math.sin(t * freq + offset) * rx;
-    const ny = height * 0.52 + Math.sin(t * freq * 2 + offset) * ry * 0.82;
+    const nx = width * 0.52 + Math.sin(t * freq + offset) * rx;
+    const ny = height * 0.43 + Math.sin(t * freq * 2 + offset) * ry * 0.82;
     const dx = nx - prey.x;
     const dy = ny - prey.y;
     const spd = Math.hypot(dx, dy) / dt;

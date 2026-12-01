@@ -75,9 +75,13 @@ export class GameEngine {
 
   resize() {
     this.readSafeInsets();
-    const vv = window.visualViewport;
-    const width = Math.max(280, Math.round(vv ? vv.width : window.innerWidth));
-    const height = Math.max(280, Math.round(vv ? vv.height : window.innerHeight));
+    const parent = this.canvas.parentElement;
+    const rect = parent ? parent.getBoundingClientRect() : this.canvas.getBoundingClientRect();
+    const width = Math.max(280, Math.ceil(Math.max(rect.width || 0, window.innerWidth || 0)));
+    const height = Math.max(
+      280,
+      Math.ceil(Math.max(rect.height || 0, window.innerHeight || 0, document.documentElement.clientHeight || 0))
+    );
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
 
     this.width = width;
@@ -87,8 +91,6 @@ export class GameEngine {
 
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.buildAmbientElements();
@@ -465,17 +467,20 @@ export class GameEngine {
 
   renderBackgroundDetails(ctx, w, h) {
     if (this.world === 'koi') {
-      // Gentle underwater caustic drift lines
+      // Soft organic underwater light patches (no geometric wireframe rings)
       ctx.save();
-      ctx.globalAlpha = 0.045;
-      ctx.strokeStyle = '#6ce0ff';
-      ctx.lineWidth = 1.5 * this.scale;
-      for (let i = 0; i < 4; i++) {
-        const cx = w * (0.2 + i * 0.22) + Math.sin(this.elapsed * 0.35 + i) * 32;
-        const cy = h * (0.25 + (i % 2) * 0.42) + Math.cos(this.elapsed * 0.28 + i) * 26;
+      for (let i = 0; i < 3; i++) {
+        const cx = w * (0.24 + i * 0.27) + Math.sin(this.elapsed * 0.28 + i * 1.9) * 38;
+        const cy = h * (0.28 + (i % 2) * 0.42) + Math.cos(this.elapsed * 0.22 + i * 1.4) * 32;
+        const rad = (135 + i * 24) * this.scale;
+        const shimmer = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+        shimmer.addColorStop(0, 'rgba(64, 184, 224, 0.055)');
+        shimmer.addColorStop(0.55, 'rgba(40, 140, 185, 0.022)');
+        shimmer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = shimmer;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 110 * this.scale, 62 * this.scale, this.elapsed * 0.08 + i, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     } else if (this.world === 'firefly') {
