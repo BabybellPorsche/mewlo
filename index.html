@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mewlo" />
+  <meta name="theme-color" content="#060911" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <title>Mewlo — Kattenspel voor iPhone</title>
+  <meta name="description" content="Een stijlvol, reclamevrij kattenspel gemaakt voor iPhone. Koi-vijver, vuurvliegjes, muisje en lichtpuntje met kat-veilige mensen-uitgang." />
+
+  <!-- Open Graph / Social Share -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Mewlo — Kattenspel voor iPhone" />
+  <meta property="og:description" content="Stijlvol en reclamevrij jachtspel voor katten en kittens, geoptimaliseerd voor elke iPhone." />
+  <meta property="og:image" content="https://babybellporsche.github.io/mewlo/icons/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Icons & PWA Manifest -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="safeAreaProbe" class="safe-probe" aria-hidden="true"></div>
+
+  <!-- Dynamic ambient OLED backdrop -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-top"></div>
+    <div class="ambient-orb orb-bottom"></div>
+  </div>
+
+  <!-- HOME SCREEN -->
+  <div id="homeScreen" class="home-screen">
+    <div class="home-scroll">
+      <div class="home-inner">
+        <!-- Header -->
+        <header class="app-header">
+          <div class="brand">
+            <img src="./icons/icon.svg" alt="" class="brand-icon" width="42" height="42" />
+            <div class="brand-text">
+              <div class="brand-title-row">
+                <h1 class="brand-title">Mewlo</h1>
+                <span id="lifetimeBadge" class="lifetime-badge" hidden></span>
+              </div>
+              <p id="appSubtitle" class="brand-subtitle">Zonder reclame · Gemaakt voor iPhone</p>
+            </div>
+          </div>
+          <button id="langToggle" class="glass-pill-btn" type="button" aria-label="Switch to English">EN</button>
+        </header>
+
+        <!-- Smart Safari Add-to-Home-Screen tip (auto-hidden in standalone PWA) -->
+        <div id="installBanner" class="install-banner" hidden>
+          <span class="install-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+              <polyline points="16 6 12 2 8 6" />
+              <line x1="12" y1="2" x2="12" y2="15" />
+            </svg>
+          </span>
+          <span id="installBannerText" class="install-text">Volledig scherm? Tik op Deel en kies “Zet op beginscherm”.</span>
+          <button id="installDismiss" class="install-dismiss" type="button" aria-label="Sluiten">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- World Selection Section -->
+        <section class="section" aria-labelledby="sectionWorlds">
+          <div class="section-header">
+            <h2 id="sectionWorlds" class="section-title">Kies een prooi</h2>
+          </div>
+
+          <div class="world-grid">
+            <button class="world-card is-selected" type="button" data-world="koi" aria-pressed="true">
+              <div class="world-preview-wrap">
+                <canvas class="world-preview-canvas" data-preview="koi" aria-hidden="true"></canvas>
+                <span class="world-tag" data-world-tag="koi">Zen</span>
+                <span class="world-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+              </div>
+              <div class="world-meta">
+                <span class="world-name" data-world-name="koi">Koi-vijver</span>
+                <span class="world-desc" data-world-desc="koi">Golvende visjes &amp; waterrimpels</span>
+              </div>
+            </button>
+
+            <button class="world-card" type="button" data-world="firefly" aria-pressed="false">
+              <div class="world-preview-wrap">
+                <canvas class="world-preview-canvas" data-preview="firefly" aria-hidden="true"></canvas>
+                <span class="world-tag" data-world-tag="firefly">Populair</span>
+                <span class="world-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+              </div>
+              <div class="world-meta">
+                <span class="world-name" data-world-name="firefly">Vuurvliegjes</span>
+                <span class="world-desc" data-world-desc="firefly">Gloeiende vleugeltjes in de nacht</span>
+              </div>
+            </button>
+
+            <button class="world-card" type="button" data-world="mouse" aria-pressed="false">
+              <div class="world-preview-wrap">
+                <canvas class="world-preview-canvas" data-preview="mouse" aria-hidden="true"></canvas>
+                <span class="world-tag" data-world-tag="mouse">Klassieker</span>
+                <span class="world-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+              </div>
+              <div class="world-meta">
+                <span class="world-name" data-world-name="mouse">Muisje</span>
+                <span class="world-desc" data-world-desc="mouse">Sluipen, snuffelen &amp; wegsprinten</span>
+              </div>
+            </button>
+
+            <button class="world-card" type="button" data-world="laser" aria-pressed="false">
+              <div class="world-preview-wrap">
+                <canvas class="world-preview-canvas" data-preview="laser" aria-hidden="true"></canvas>
+                <span class="world-tag" data-world-tag="laser">Focus</span>
+                <span class="world-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+              </div>
+              <div class="world-meta">
+                <span class="world-name" data-world-name="laser">Lichtpuntje</span>
+                <span class="world-desc" data-world-desc="laser">Hoog-contrast jachtlichtje</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Play Style Controls Card (iOS native-style glass inset grouped card) -->
+        <section class="section" aria-labelledby="sectionSettings">
+          <div class="section-header">
+            <h2 id="sectionSettings" class="section-title">Speelstijl</h2>
+          </div>
+
+          <div class="glass-card settings-card">
+            <!-- Speed row -->
+            <div class="setting-row setting-row-stacked">
+              <span id="speedLabel" class="setting-label">Snelheid</span>
+              <div id="speedControl" class="segmented-control" role="group" aria-labelledby="speedLabel">
+                <div id="speedThumb" class="seg-thumb" aria-hidden="true"></div>
+                <button class="seg-btn" type="button" data-speed="calm" aria-pressed="false">Rustig</button>
+                <button class="seg-btn is-active" type="button" data-speed="normal" aria-pressed="true">Normaal</button>
+                <button class="seg-btn" type="button" data-speed="kitten" aria-pressed="false">Kitten</button>
+              </div>
+            </div>
+
+            <div class="setting-divider"></div>
+
+            <!-- Prey count row -->
+            <div class="setting-row">
+              <span id="countLabel" class="setting-label">Aantal prooien</span>
+              <div id="countControl" class="segmented-control segmented-compact" role="group" aria-labelledby="countLabel">
+                <div id="countThumb" class="seg-thumb" aria-hidden="true"></div>
+                <button class="seg-btn is-active" type="button" data-count="1" aria-pressed="true">1</button>
+                <button class="seg-btn" type="button" data-count="2" aria-pressed="false">2</button>
+                <button class="seg-btn" type="button" data-count="3" aria-pressed="false">3</button>
+              </div>
+            </div>
+
+            <div class="setting-divider"></div>
+
+            <!-- Gentle sounds toggle row -->
+            <label class="setting-row setting-row-toggle" for="soundToggle">
+              <span class="setting-label-group">
+                <span id="soundLabel" class="setting-label">Zachte geluidjes</span>
+                <span id="soundHint" class="setting-hint">Subtiele piepjes, water &amp; gezoem</span>
+              </span>
+              <span class="ios-switch">
+                <input id="soundToggle" type="checkbox" checked />
+                <span class="ios-switch-track"></span>
+              </span>
+            </label>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Pinned Bottom Action Dock with Prominent Human Exit Explainer -->
+    <div class="action-dock">
+      <div class="action-dock-inner">
+        <div class="exit-guide-pill" role="note">
+          <div class="exit-guide-glyph" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="15" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.4" />
+              <circle cx="18" cy="18" r="15" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="62 96" stroke-linecap="round" transform="rotate(-90 18 18)" />
+              <rect x="13.5" y="16.8" width="9" height="7" rx="2" fill="currentColor" />
+              <path d="M15.2 16.8V14.4a2.8 2.8 0 0 1 5.6 0v2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="exit-guide-copy">
+            <span id="exitDockTitle" class="exit-guide-title">Stoppen tijdens het spelen?</span>
+            <span id="exitDockDesc" class="exit-guide-desc">Houd de knop linksboven 2,5 sec stil ingedrukt.</span>
+          </div>
+        </div>
+
+        <button id="startBtn" class="start-cta" type="button">
+          <svg class="start-cta-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+          </svg>
+          <span id="startBtnLabel">Start spel</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN PLAY ARENA -->
+  <div id="playScreen" class="play-screen" aria-hidden="true">
+    <canvas id="gameCanvas" class="game-canvas"></canvas>
+
+    <!-- Prominent-then-discreet Secret Human Exit -->
+    <div id="exitZone" class="exit-zone">
+      <button id="exitButton" class="exit-button" type="button" aria-label="Houd 2,5 seconden vast om te stoppen">
+        <span class="exit-halo" aria-hidden="true"></span>
+        <svg class="exit-ring" viewBox="0 0 48 48" aria-hidden="true">
+          <circle class="exit-ring-track" cx="24" cy="24" r="20" />
+          <circle id="exitProgressCircle" class="exit-ring-progress" cx="24" cy="24" r="20" />
+        </svg>
+        <svg class="exit-lock-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2.5" />
+          <path d="M8 11V7.8a4 4 0 0 1 8 0V11" />
+        </svg>
+      </button>
+
+      <div id="exitCallout" class="exit-callout" role="status" aria-live="polite">
+        <span class="exit-callout-arrow" aria-hidden="true"></span>
+        <span id="exitCalloutTitle" class="exit-callout-title">Mensen-uitgang</span>
+        <span id="exitCalloutDesc" class="exit-callout-desc">Houd dit knopje 2,5s vast om te stoppen</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS SESSION SUMMARY BOTTOM SHEET -->
+  <div id="summaryBackdrop" class="summary-backdrop" aria-hidden="true">
+    <div id="summarySheet" class="summary-sheet" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="summary-header">
+        <span id="summaryWorldBadge" class="summary-world-badge">Koi-vijver</span>
+        <h2 id="summaryTitle" class="summary-title">Mooie jacht!</h2>
+      </div>
+
+      <div class="summary-stats">
+        <div class="stat-tile stat-tile-primary">
+          <span id="summaryCatchesVal" class="stat-value">0</span>
+          <span id="summaryCatchesLabel" class="stat-label">Vangsten</span>
+        </div>
+        <div class="stat-tile">
+          <span id="summaryDurationVal" class="stat-value">0s</span>
+          <span id="summaryDurationLabel" class="stat-label">Speeltijd</span>
+        </div>
+        <div class="stat-tile">
+          <span id="summaryTapsVal" class="stat-value">0</span>
+          <span id="summaryTapsLabel" class="stat-label">Pootjes</span>
+        </div>
+      </div>
+
+      <p id="summaryTreatTip" class="summary-tip">Tip: sluit de jacht af met een echt snoepje — zo voelt je kat zich voldaan.</p>
+
+      <div class="summary-actions">
+        <button id="playAgainBtn" class="start-cta" type="button">Verder spelen</button>
+        <button id="backHomeBtn" class="secondary-cta" type="button">Andere prooi kiezen</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

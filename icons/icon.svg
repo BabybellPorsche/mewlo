@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#13223b"/>
+      <stop offset="55%" stop-color="#09101f"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#45d8ff" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd86b" stop-opacity="0.48"/>
+      <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pawGrad" x1="160" y1="150" x2="360" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="52%" stop-color="#9be7ff"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="315" y1="100" x2="395" y2="175" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff8d6"/>
+      <stop offset="55%" stop-color="#ffd35c"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="240" cy="290" r="195" fill="url(#glowCyan)"/>
+  <circle cx="352" cy="144" r="110" fill="url(#glowGold)"/>
+  <circle cx="352" cy="144" r="56" stroke="#ffd86b" stroke-opacity="0.22" stroke-width="2.5"/>
+  <circle cx="352" cy="144" r="84" stroke="#45d8ff" stroke-opacity="0.14" stroke-width="2"/>
+  <circle cx="352" cy="144" r="21" fill="url(#sparkGrad)"/>
+  <circle cx="352" cy="144" r="10" fill="#ffffff" fill-opacity="0.9"/>
+  <g transform="rotate(-14 246 286)">
+    <ellipse cx="176" cy="222" rx="28" ry="37" transform="rotate(-22 176 222)" fill="url(#pawGrad)"/>
+    <ellipse cx="233" cy="196" rx="27" ry="39" transform="rotate(-6 233 196)" fill="url(#pawGrad)"/>
+    <ellipse cx="292" cy="212" rx="27" ry="38" transform="rotate(14 292 212)" fill="url(#pawGrad)"/>
+    <ellipse cx="333" cy="260" rx="24" ry="33" transform="rotate(32 333 260)" fill="url(#pawGrad)"/>
+    <path d="M244 256 C204 256 173 288 175 326 C177 355 204 368 232 361 C242 358 250 358 260 361 C288 368 316 355 318 324 C320 286 286 256 244 256 Z" fill="url(#pawGrad)"/>
+  </g>
+</svg>
